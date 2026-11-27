@@ -8,6 +8,7 @@ import SiteLayout from '@/layouts/SiteLayout.astro';
 import ArtworkImage from '@/components/ArtworkImage.astro';
 import ArtworkCard from '@/components/ArtworkCard.astro';
 import Icon from '@/components/icons/Icon.astro';
+import NotifyForm from '@/components/NotifyForm.astro';
 import WishlistButton from '@/components/WishlistButton.astro';
 import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
 import { getArtwork, getArtworks, getPublicOffers, getSettings } from '@/lib/catalogue';
@@ -70,6 +71,7 @@ const liveLink = waLink(
   waMessage({ page: 'see-it-live', title: a.title, url: pageUrl }),
 );
 const related = relatedArtworks(a, all, 4);
+const soldOutPrints = prints.filter((p) => p.stock < 1);
 const offerBadge = sold ? null : badgeFor(a, await getPublicOffers(), new Date());
 const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} — handmade mandala art.`);
 ---
@@ -168,6 +170,26 @@ const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} —
             )}
           </>
         )}
+
+        {sold && (
+          <NotifyForm
+            kind="similar"
+            artworkId={a.id}
+            heading="Tell me about similar pieces"
+            button="Notify me"
+            idSuffix="similar"
+          />
+        )}
+        {soldOutPrints.map((p) => (
+          <NotifyForm
+            kind="back_in_stock"
+            artworkId={a.id}
+            variantId={p.id}
+            heading={`${p.label} is sold out. Email me when it is back`}
+            button="Notify me"
+            idSuffix={`v-${p.id}`}
+          />
+        ))}
 
         {a.variants.length > 0 && (
           <table class="mt-6 w-full text-[0.9375rem]">

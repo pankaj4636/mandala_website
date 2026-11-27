@@ -5,6 +5,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CheckoutRepo, PaymentGateway, VariantRecord } from './checkout-service';
 import type { Offer } from './offers';
+import type { OrderSnapshot } from './order-state';
+import type { PaymentRepo } from './payment-service';
 import type { RazorpayOrderRequest } from './razorpay';
 import type { ShippingSettings } from './shipping';
 
@@ -220,5 +222,47 @@ export function createRazorpayGateway(
       if (typeof body.id !== 'string') throw new Error('Razorpay returned no order id');
       return { id: body.id };
     },
+  };
+}
+
+/** Payment-side repository used by the webhook (service-role client). */
+export function createPaymentRepo(
+  db: SupabaseClient,
+  onPaid: (orderId: string) => Promise<void> = async () => undefined,
+): PaymentRepo {
+  return {
+    async findOrderByRazorpayId(razorpayOrderId) {
+      const { data, error } = await db
+        .from('orders')
+        .select('id,status,total_paise,razorpay_order_id,razorpay_payment_id')
+        .eq('razorpay_order_id', razorpayOrderId)
+        .maybeSingle();
+      if (error) throw new Error(`find order: ${error.message}`);
+      if (!data) return null;
+      return {
+        id: data.id as string,
+        status: data.status as OrderSnapshot['status'],
+        totalPaise: data.total_paise as number,
+        razorpayOrderId: data.razorpay_order_id as string | null,
+        razorpayPaymentId: data.razorpay_payment_id as string | null,
+      };
+    },
+    async markPaid(orderId, paymentId, method) {
+      const { data, error } = await db.rpc('mark_order_paid', {
+        p_order_id: orderId,
+        p_payment_id: paymentId,
+        p_method: method,
+      });
+      if (error) throw new Error(`mark paid: ${error.message}`);
+      return String(data);
+    },
+    async recordFailure(orderId, paymentId, reason) {
+      console.warn('payment failed', { orderId, paymentId, reason });
+    },
+    async flagForReview(orderId, kind, detail) {
+      // surfaced to the artist in the admin panel (Week 7); logged now so it is never silent
+      console.error(`ORDER NEEDS REVIEW: ${kind}`, { orderId, ...detail });
+    },
+    onPaid,
   };
 }

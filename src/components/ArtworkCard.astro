@@ -22,7 +22,7 @@ const original = originalVariant(a);
 const price = fromPricePaise(a);
 const hasPrints = a.variants.some((v) => !v.isOriginal);
 const size = a.widthCm && a.heightCm ? `${a.widthCm} × ${a.heightCm} cm` : null;
-const tag = sold ? 'Sold' : original && original.stock > 0 ? 'Original · one of one' : 'Print';
+const tag = sold ? 'Sold' : original && original.stock > 0 ? 'Original' : 'Print';
 const availableOriginal = original && original.stock > 0 ? original : null;
 const printFrom = hasPrints
   ? Math.min(...a.variants.filter((v) => !v.isOriginal).map((v) => v.pricePaise))
@@ -53,7 +53,7 @@ const Heading = headingLevel;
       )}
       <span
         class:list={[
-          'absolute top-3 left-3 rounded-pill px-2.5 py-1 text-[0.6875rem] font-medium tracking-wide uppercase',
+          'absolute top-3 left-3 rounded-pill px-2.5 py-1 text-[0.6875rem] whitespace-nowrap font-medium tracking-wide uppercase',
           sold ? 'bg-ink text-ivory' : 'bg-ivory/90 text-ink',
         ]}
       >

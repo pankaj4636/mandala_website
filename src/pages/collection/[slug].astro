@@ -1,0 +1,302 @@
+---
+/**
+ * /collection/[slug] — artwork detail (SRS §3, FR-CL-04..13, FR-SE-02). Static, rebuilt when the
+ * artist publishes or edits (FR-AD-03). Buy and Add-to-cart buttons arrive with the cart (Week 4);
+ * until then the contact paths (WhatsApp, commission) are live.
+ */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import ArtworkCard from '@/components/ArtworkCard.astro';
+import Icon from '@/components/icons/Icon.astro';
+import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
+import { getArtwork, getArtworks, getSettings } from '@/lib/catalogue';
+import { imageUrl } from '@/lib/cloudinary';
+import { dimensionsLabel, excerpt, hoursLabel } from '@/lib/format';
+import { formatINR } from '@/lib/money';
+import { relatedArtworks } from '@/lib/related';
+import { breadcrumbLd, productLd } from '@/lib/seo';
+import { SITE } from '@/lib/site';
+import { isSold, mainImage, originalVariant } from '@/lib/types';
+import { waLink, waMessage } from '@/lib/whatsapp';
+
+export async function getStaticPaths() {
+  const all = await getArtworks();
+  return all.map((a) => ({ params: { slug: a.slug } }));
+}
+
+const { slug } = Astro.params;
+const [artwork, all, settings] = await Promise.all([getArtwork(slug ?? ''), getArtworks(), getSettings()]);
+if (!artwork) return Astro.redirect('/collection', 301);
+const a = artwork;
+
+const site = Astro.site ?? new URL('https://example.com');
+const pageUrl = new URL(`/collection/${a.slug}`, site).toString();
+const sold = isSold(a);
+const original = originalVariant(a);
+const prints = a.variants.filter((v) => !v.isOriginal);
+const main = mainImage(a);
+const cloud = PUBLIC_CLOUDINARY_CLOUD_NAME ?? '';
+const fullUrl = (publicId: string) =>
+  publicId.startsWith('/') ? publicId : imageUrl(cloud, publicId, { width: 2560 });
+const ogImage =
+  main && !main.publicId.startsWith('/')
+    ? imageUrl(cloud, main.publicId, { width: 1200, height: 630, crop: 'fill', gravity: 'auto' })
+    : null;
+
+const specs = [
+  { k: 'Format', v: original ? (sold ? 'Original — sold' : 'Original — one of one') : 'Print' },
+  { k: 'Year', v: a.year ? String(a.year) : null },
+  { k: 'Medium', v: a.medium },
+  { k: 'Surface', v: a.surface },
+  { k: 'Size', v: dimensionsLabel(a.widthCm, a.heightCm) },
+  { k: 'Framing', v: original ? (a.framed ? 'Framed' : 'Unframed') : null },
+  { k: 'Time taken', v: hoursLabel(a.hoursTaken) },
+  { k: 'Pen nib', v: a.penSize },
+].filter((s): s is { k: string; v: string } => Boolean(s.v));
+
+const askLink = waLink(
+  settings.contact.whatsapp,
+  waMessage({ page: 'artwork', title: a.title, slug: a.slug, url: pageUrl }),
+);
+const liveLink = waLink(
+  settings.contact.whatsapp,
+  waMessage({ page: 'see-it-live', title: a.title, url: pageUrl }),
+);
+const related = relatedArtworks(a, all, 4);
+const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} — handmade mandala art.`);
+---
+
+<SiteLayout
+  title={a.seoTitle ?? a.title}
+  description={description}
+  ogType="product"
+  {...(ogImage ? { image: ogImage, imageAlt: main?.alt ?? a.title } : {})}
+  whatsapp={{ page: 'artwork', title: a.title, slug: a.slug, url: pageUrl }}
+  jsonLd={[
+    productLd(a, { url: pageUrl, imageUrl: ogImage, brand: SITE.name, artist: SITE.artistName }),
+    breadcrumbLd([
+      { name: 'Home', url: new URL('/', site).toString() },
+      { name: 'Collection', url: new URL('/collection', site).toString() },
+      { name: a.title, url: pageUrl },
+    ]),
+  ]}
+>
+  <article class="container-page pt-6 pb-10 lg:pt-10">
+    <nav aria-label="Breadcrumb" class="text-sm text-muted">
+      <a href="/collection" class="hover:text-ink">
+        Collection
+      </a>
+      <span aria-hidden="true"> / </span>
+      <span aria-current="page">{a.title}</span>
+    </nav>
+
+    <div class="mt-6 grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+      <!-- Gallery (FR-CL-04): tap or click any image to open it large; pinch to zoom on phones -->
+      <div class="grid content-start gap-3">
+        {a.images.map((img, i) => (
+          <button
+            type="button"
+            data-zoom
+            data-full={fullUrl(img.publicId)}
+            data-alt={img.alt}
+            class="group relative block cursor-zoom-in overflow-hidden rounded-image"
+            aria-label={`Zoom in: ${img.alt}`}
+          >
+            <ArtworkImage
+              image={img}
+              sizes="(min-width: 1024px) 55vw, 100vw"
+              priority={i === 0}
+              class="w-full transition-transform duration-[600ms] ease-calm group-hover:scale-[1.02]"
+            />
+          </button>
+        ))}
+        <p class="text-sm text-muted">Tap the image to zoom into the detail.</p>
+      </div>
+
+      <div class="lg:sticky lg:top-28 lg:self-start">
+        <p class="eyebrow">{a.series ? a.series.name : original ? 'Original' : 'Print'}</p>
+        <h1 class="mt-3 text-4xl leading-tight sm:text-5xl">{a.title}</h1>
+
+        {sold ? (
+          <div class="mt-6 rounded-image border border-hairline bg-surface p-5">
+            <p class="font-medium">This original has found its home.</p>
+            <p class="mt-1 text-muted">
+              {prints.length > 0 ? 'Prints are still available below, or ' : ''}
+              She can draw you something similar — in your size and colours.
+            </p>
+            <a href={`/commission?from=${a.slug}`} class="btn btn-primary mt-4">
+              Order a similar piece
+            </a>
+          </div>
+        ) : (
+          <p class="mt-5 text-3xl tabular-nums">
+            {original && original.stock > 0
+              ? formatINR(original.pricePaise)
+              : prints[0]
+                ? `From ${formatINR(Math.min(...prints.map((p) => p.pricePaise)))}`
+                : ''}
+          </p>
+        )}
+
+        {a.variants.length > 0 && (
+          <table class="mt-6 w-full text-[0.9375rem]">
+            <caption class="sr-only">Options and prices</caption>
+            <tbody class="divide-y divide-hairline border-y border-hairline">
+              {a.variants.map((v) => (
+                <tr>
+                  <th scope="row" class="py-3 text-left font-normal">
+                    {v.label}
+                  </th>
+                  <td class="py-3 text-right tabular-nums">{formatINR(v.pricePaise)}</td>
+                  <td class="py-3 pl-4 text-right text-muted">
+                    {v.stock > 0
+                      ? v.isOriginal
+                        ? 'Available'
+                        : 'In stock'
+                      : v.isOriginal
+                        ? 'Sold'
+                        : 'Sold out'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        <div class="mt-6 flex flex-col gap-3">
+          <a
+            href={askLink}
+            class="btn btn-ghost"
+            target="_blank"
+            rel="noopener"
+            data-analytics="whatsapp_click"
+          >
+            <Icon name="whatsapp" size={20} /> Ask about this piece
+          </a>
+          {original && !sold && (
+            <a
+              href={liveLink}
+              class="btn btn-ghost"
+              target="_blank"
+              rel="noopener"
+              data-analytics="whatsapp_click"
+            >
+              <Icon name="chat" size={20} /> See it live on a video call
+            </a>
+          )}
+          <a
+            href={`/commission?from=${a.slug}`}
+            class="text-center text-[0.9375rem] underline underline-offset-4 hover:text-accent"
+          >
+            Order in my colours
+          </a>
+        </div>
+
+        <ul class="mt-8 grid gap-3 border-t border-hairline pt-6 text-sm text-muted">
+          {original && (
+            <li class="flex gap-3">
+              <Icon name="certificate" size={20} class="shrink-0 text-gold" /> Signed, with a numbered
+              certificate of authenticity
+            </li>
+          )}
+          <li class="flex gap-3">
+            <Icon name="box" size={20} class="shrink-0 text-gold" /> Flat, corner-protected, waterproof
+            packaging
+          </li>
+          <li class="flex gap-3">
+            <Icon name="truck" size={20} class="shrink-0 text-gold" /> Dispatched in{' '}
+            {settings.shipping.dispatch_days} days, tracked, across India
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-16 grid gap-12 lg:grid-cols-2 lg:gap-20">
+      {a.storyHtml && (
+        <section aria-labelledby="story-title">
+          <h2 id="story-title" class="text-3xl">
+            Story of this mandala
+          </h2>
+          <div
+            class="prose-story mt-5 flex max-w-prose flex-col gap-4 text-lg leading-relaxed text-ink/85"
+            set:html={a.storyHtml}
+          />
+        </section>
+      )}
+      <section aria-labelledby="specs-title">
+        <h2 id="specs-title" class="text-3xl">
+          Details
+        </h2>
+        <dl class="mt-5 divide-y divide-hairline border-y border-hairline">
+          {specs.map((s) => (
+            <div class="grid grid-cols-[8rem_1fr] gap-4 py-3">
+              <dt class="text-muted">{s.k}</dt>
+              <dd>{s.v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  </article>
+
+  {related.length > 0 && (
+    <section class="container-page py-16" aria-labelledby="related-title">
+      <h2 id="related-title" class="text-3xl">
+        You may also like
+      </h2>
+      <div class="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+        {related.map((r) => (
+          <ArtworkCard artwork={r} sizes="(min-width: 1024px) 25vw, 50vw" />
+        ))}
+      </div>
+    </section>
+  )}
+
+  <dialog
+    slot="after"
+    id="zoom"
+    class="m-0 h-dvh max-h-none w-screen max-w-none bg-ink/95 p-0 backdrop:bg-transparent"
+    aria-label="Zoomed artwork"
+  >
+    <button
+      type="button"
+      data-zoom-close
+      class="btn btn-primary fixed top-4 right-4 z-10"
+      aria-label="Close zoom"
+    >
+      <Icon name="close" size={20} /> Close
+    </button>
+    <div
+      class="h-full w-full overflow-auto"
+      style="touch-action: pan-x pan-y pinch-zoom; overscroll-behavior: contain"
+    >
+      <img alt="" class="mx-auto h-auto max-w-none" style="width: max(100vw, 1600px)" data-zoom-img />
+    </div>
+  </dialog>
+</SiteLayout>
+
+<script>
+  const dlg = document.querySelector<HTMLDialogElement>('#zoom');
+  const img = document.querySelector<HTMLImageElement>('[data-zoom-img]');
+  if (dlg && img) {
+    document.querySelectorAll<HTMLElement>('[data-zoom]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        img.src = btn.dataset.full ?? '';
+        img.alt = btn.dataset.alt ?? '';
+        dlg.showModal();
+        // start centred on the image so the detail is in view
+        const box = img.parentElement;
+        img.onload = () => {
+          if (box) {
+            box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+            box.scrollTop = (box.scrollHeight - box.clientHeight) / 2;
+          }
+        };
+      }),
+    );
+    dlg.querySelector('[data-zoom-close]')?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  }
+</script>

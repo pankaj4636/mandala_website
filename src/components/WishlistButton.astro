@@ -1,0 +1,29 @@
+---
+/** Heart toggle (FR-AC-05). Works for guests via localStorage; merged into the account at sign-in. */
+import Icon from '@/components/icons/Icon.astro';
+
+interface Props {
+  artworkId: string;
+  title: string;
+  class?: string;
+}
+const { artworkId, title, class: cls } = Astro.props;
+---
+
+<button
+  type="button"
+  data-wish={artworkId}
+  data-title={title}
+  aria-pressed="false"
+  aria-label={`Save ${title} to your wishlist`}
+  class:list={['wish grid size-11 place-items-center rounded-full bg-ivory/90 text-ink hover:bg-ivory', cls]}
+>
+  <Icon name="heart" size={22} />
+</button>
+
+<style>
+  .wish[aria-pressed='true'] :global(svg) {
+    fill: currentColor;
+    color: var(--color-gold-text);
+  }
+</style>

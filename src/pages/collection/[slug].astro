@@ -8,6 +8,7 @@ import SiteLayout from '@/layouts/SiteLayout.astro';
 import ArtworkImage from '@/components/ArtworkImage.astro';
 import ArtworkCard from '@/components/ArtworkCard.astro';
 import Icon from '@/components/icons/Icon.astro';
+import WishlistButton from '@/components/WishlistButton.astro';
 import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
 import { getArtwork, getArtworks, getPublicOffers, getSettings } from '@/lib/catalogue';
 import { badgeFor } from '@/lib/offer-badge';
@@ -122,7 +123,10 @@ const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} —
 
       <div class="lg:sticky lg:top-28 lg:self-start">
         <p class="eyebrow">{a.series ? a.series.name : original ? 'Original' : 'Print'}</p>
-        <h1 class="mt-3 text-4xl leading-tight sm:text-5xl">{a.title}</h1>
+        <div class="mt-3 flex items-start justify-between gap-4">
+          <h1 class="text-4xl leading-tight sm:text-5xl">{a.title}</h1>
+          <WishlistButton artworkId={a.id} title={a.title} class="shrink-0 border border-hairline" />
+        </div>
 
         {sold ? (
           <div class="mt-6 rounded-image border border-hairline bg-surface p-5">

@@ -1,6 +1,7 @@
 ---
 /** Collection / featured card: image, name, size, availability tag and price (FR-HM-03, FR-CL-03). */
 import ArtworkImage from '@/components/ArtworkImage.astro';
+import WishlistButton from '@/components/WishlistButton.astro';
 import { getPublicOffers } from '@/lib/catalogue';
 import { formatINR } from '@/lib/money';
 import { badgeFor } from '@/lib/offer-badge';
@@ -63,7 +64,7 @@ const Heading = headingLevel;
         {tag}
       </span>
       {badge && (
-        <span class="absolute top-3 right-3 rounded-pill bg-gold-text px-2.5 py-1 text-[0.6875rem] font-medium tracking-wide whitespace-nowrap text-ivory uppercase">
+        <span class="absolute bottom-3 left-3 rounded-pill bg-gold-text px-2.5 py-1 text-[0.6875rem] font-medium tracking-wide whitespace-nowrap text-ivory uppercase">
           {badge.label}
         </span>
       )}
@@ -84,4 +85,5 @@ const Heading = headingLevel;
       </div>
     </div>
   </a>
+  <WishlistButton artworkId={a.id} title={a.title} class="absolute top-1.5 right-1.5" />
 </article>

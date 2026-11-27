@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'preact/hooks';
 import { clearPrefill, savePrefill } from '@/lib/prefill';
+import { loadWishlist, mergeWishlists, saveWishlist, toInsert } from '@/lib/wishlist';
 import { INDIAN_STATES, cleanCheckout, normalisePhone, validateCheckout } from '@/lib/checkout-form';
 
 const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 py-3 text-base';
@@ -331,6 +332,106 @@ export function ProfileTab({ db }: { db: SupabaseClient }) {
       <p role="status" aria-live="polite" class="text-sm">
         {note}
       </p>
+    </div>
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface WishRow {
+  artwork_id: string;
+  artwork: { slug: string; title: string; status: string } | null;
+}
+
+/** Saved hearts. On first view, hearts the visitor made as a guest are merged into the account (FR-AC-05). */
+export function WishlistTab({ db }: { db: SupabaseClient }) {
+  const [rows, setRows] = useState<WishRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    const { data, error: err } = await db
+      .from('wishlist_items')
+      .select('artwork_id,artwork:artworks(slug,title,status)')
+      .order('created_at', { ascending: false });
+    if (err) return setError('We could not load your wishlist.');
+    const list = (data ?? []) as unknown as WishRow[];
+    setRows(list);
+    saveWishlist(
+      mergeWishlists(
+        list.map((r) => r.artwork_id),
+        [],
+      ),
+    );
+  };
+
+  useEffect(() => {
+    void (async () => {
+      const cust = await db.rpc('ensure_customer');
+      if (cust.error) return setError('Please sign in again.');
+      const saved = await db.from('wishlist_items').select('artwork_id');
+      const savedIds = ((saved.data ?? []) as { artwork_id: string }[]).map((r) => r.artwork_id);
+      const fresh = toInsert(savedIds, loadWishlist()).filter((id) => UUID.test(id));
+      if (fresh.length > 0) {
+        await db.from('wishlist_items').upsert(
+          fresh.map((artwork_id) => ({ customer_id: cust.data, artwork_id })),
+          { onConflict: 'customer_id,artwork_id', ignoreDuplicates: true },
+        );
+      }
+      await load();
+    })();
+  }, [db]);
+
+  async function remove(id: string) {
+    await db.from('wishlist_items').delete().eq('artwork_id', id);
+    await load();
+  }
+
+  return (
+    <div>
+      <h2 class="text-2xl">Your wishlist</h2>
+      {error && (
+        <p role="alert" class="mt-4 text-[#a33a2a]">
+          {error}
+        </p>
+      )}
+      {rows === null && !error && <p class="mt-4 text-muted">Loading…</p>}
+      {rows?.length === 0 && (
+        <p class="mt-4 text-muted">
+          Nothing saved yet. Tap the heart on a piece you love.{' '}
+          <a class="underline underline-offset-4" href="/collection">
+            Browse the collection
+          </a>
+          .
+        </p>
+      )}
+      <ul class="mt-4 grid gap-3">
+        {rows?.map((r) => (
+          <li
+            key={r.artwork_id}
+            class="flex items-center justify-between gap-4 rounded-image border border-hairline bg-surface p-4"
+          >
+            <div>
+              {r.artwork ? (
+                <a class="text-lg hover:text-accent" href={`/collection/${r.artwork.slug}`}>
+                  {r.artwork.title}
+                </a>
+              ) : (
+                <span class="text-muted">No longer available</span>
+              )}
+              {r.artwork?.status === 'sold' && (
+                <p class="text-sm text-muted">Sold. Prints may still be available.</p>
+              )}
+            </div>
+            <button
+              type="button"
+              class="min-h-11 text-sm underline underline-offset-4"
+              onClick={() => void remove(r.artwork_id)}
+            >
+              Remove<span class="sr-only"> {r.artwork?.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,0 +1,47 @@
+---
+/**
+ * Responsive artwork image. Cloudinary public ids get f_auto/q_auto URLs with a srcset
+ * (AVIF/WebP, FR-CL-04, NFR-PF-07); local paths (placeholders) are served as-is.
+ * width/height are always set so nothing shifts (NFR-PF-03); below-the-fold images are lazy.
+ */
+import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
+import { imageUrl, srcset } from '@/lib/cloudinary';
+import type { ArtworkImage } from '@/lib/types';
+
+interface Props {
+  image: ArtworkImage;
+  sizes: string;
+  /** above the fold: eager + high fetch priority */
+  priority?: boolean;
+  /** crop to this aspect ratio (width / height) */
+  aspect?: number;
+  class?: string;
+}
+const { image, sizes, priority = false, aspect, class: cls } = Astro.props;
+const local = image.publicId.startsWith('/');
+const cloud = PUBLIC_CLOUDINARY_CLOUD_NAME ?? '';
+const w = image.width;
+const h = aspect ? Math.round(image.width / aspect) : image.height;
+
+const src = local
+  ? image.publicId
+  : imageUrl(cloud, image.publicId, {
+      width: 860,
+      ...(aspect ? { height: Math.round(860 / aspect), crop: 'fill' as const } : {}),
+    });
+const set = local ? undefined : srcset(cloud, image.publicId, image.width, aspect ? { aspect } : {});
+---
+
+<img
+  src={src}
+  srcset={set}
+  sizes={set ? sizes : undefined}
+  width={w}
+  height={h}
+  alt={image.alt}
+  loading={priority ? 'eager' : 'lazy'}
+  decoding={priority ? 'sync' : 'async'}
+  fetchpriority={priority ? 'high' : 'auto'}
+  class:list={['rounded-image bg-hairline/40', aspect && 'object-cover', cls]}
+  style={aspect ? `aspect-ratio:${aspect}` : undefined}
+/>

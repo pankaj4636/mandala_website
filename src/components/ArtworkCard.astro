@@ -1,0 +1,72 @@
+---
+/** Collection / featured card: image, name, size, availability tag and price (FR-HM-03, FR-CL-03). */
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import { formatINR } from '@/lib/money';
+import { fromPricePaise, isSold, mainImage, originalVariant, type Artwork } from '@/lib/types';
+
+interface Props {
+  artwork: Artwork;
+  sizes?: string;
+  priority?: boolean;
+  headingLevel?: 'h2' | 'h3';
+}
+const {
+  artwork: a,
+  sizes = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw',
+  priority = false,
+  headingLevel = 'h3',
+} = Astro.props;
+const img = mainImage(a);
+const sold = isSold(a);
+const original = originalVariant(a);
+const price = fromPricePaise(a);
+const hasPrints = a.variants.some((v) => !v.isOriginal);
+const size = a.widthCm && a.heightCm ? `${a.widthCm} × ${a.heightCm} cm` : null;
+const tag = sold ? 'Sold' : original && original.stock > 0 ? 'Original · one of one' : 'Print';
+const priceLabel = sold
+  ? hasPrints
+    ? `Prints from ${formatINR(price ?? 0)}`
+    : 'Order a similar piece'
+  : price !== null
+    ? original && !hasPrints
+      ? formatINR(original.pricePaise)
+      : `From ${formatINR(price)}`
+    : '';
+const Heading = headingLevel;
+---
+
+<article class="group relative">
+  <a href={`/collection/${a.slug}`} class="block">
+    <div class="relative overflow-hidden rounded-image">
+      {img && (
+        <ArtworkImage
+          image={img}
+          sizes={sizes}
+          priority={priority}
+          aspect={1}
+          class="w-full transition-transform duration-[600ms] ease-calm group-hover:scale-[1.03]"
+        />
+      )}
+      <span
+        class:list={[
+          'absolute top-3 left-3 rounded-pill px-2.5 py-1 text-[0.6875rem] font-medium tracking-wide uppercase',
+          sold ? 'bg-ink text-ivory' : 'bg-ivory/90 text-ink',
+        ]}
+      >
+        {tag}
+      </span>
+    </div>
+    <div class="mt-4 flex items-start justify-between gap-3">
+      <div>
+        <Heading class="font-heading text-xl leading-tight">{a.title}</Heading>
+        {size && (
+          <p class="mt-1 text-sm text-muted">
+            {size}
+            {a.framed ? ' · framed' : ''}
+          </p>
+        )}
+      </div>
+      <p class="shrink-0 text-[0.9375rem] tabular-nums">{priceLabel}</p>
+    </div>
+  </a>
+</article>

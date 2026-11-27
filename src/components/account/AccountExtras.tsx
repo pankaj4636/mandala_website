@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'preact/hooks';
+import { clearPrefill, savePrefill } from '@/lib/prefill';
 import { INDIAN_STATES, cleanCheckout, normalisePhone, validateCheckout } from '@/lib/checkout-form';
 
 const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 py-3 text-base';
@@ -33,7 +34,25 @@ export function AddressBook({ db }: { db: SupabaseClient }) {
       .select('*')
       .order('is_default', { ascending: false })
       .order('created_at');
-    setRows((data ?? []) as AddressRow[]);
+    const list = (data ?? []) as AddressRow[];
+    setRows(list);
+    // the default address prefills checkout on this device (FR-AC-04)
+    const d = list.find((a) => a.is_default);
+    const { data: sess } = await db.auth.getSession();
+    savePrefill(
+      d
+        ? {
+            name: d.name,
+            phone: d.phone,
+            line1: d.line1,
+            line2: d.line2 ?? '',
+            city: d.city,
+            state: d.state,
+            pincode: d.pincode,
+            email: sess.session?.user.email ?? '',
+          }
+        : { email: sess.session?.user.email ?? '' },
+    );
   };
   useEffect(() => void load(), [db]);
 
@@ -235,6 +254,7 @@ export function ProfileTab({ db }: { db: SupabaseClient }) {
   async function deleteAccount() {
     const { error } = await db.rpc('request_account_deletion');
     if (error) return setNote('Could not process the request. Please try again.');
+    clearPrefill();
     await db.auth.signOut();
     window.location.href = '/';
   }

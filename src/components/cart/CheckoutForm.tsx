@@ -11,6 +11,7 @@ import {
   type CheckoutInput,
 } from '@/lib/checkout-form';
 import { formatINR } from '@/lib/money';
+import { loadPrefill } from '@/lib/prefill';
 import { quoteShipping, type ShippingSettings } from '@/lib/shipping';
 
 interface Quote {
@@ -39,7 +40,15 @@ export default function CheckoutForm({ shipping }: Props) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoting, setQuoting] = useState(false);
 
-  useEffect(() => setCart(loadCart()), []);
+  useEffect(() => {
+    setCart(loadCart());
+    // signed-in customers get their default address filled in (FR-AC-04); typed values are never overwritten
+    setForm((f) => ({
+      ...EMPTY_CHECKOUT,
+      ...loadPrefill(),
+      ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '')),
+    }));
+  }, []);
 
   // Server-side price (automatic offers + optional code). Falls back to the local estimate if it is unavailable.
   async function refreshQuote(code: string, items: CartItem[]) {

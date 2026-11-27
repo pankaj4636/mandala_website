@@ -2,6 +2,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'preact/hooks';
 import { STATUS_LABEL, canBuyAgain, cleanOtp, hasInvoice, isEmail, isOtp, maskEmail } from '@/lib/account';
 import { addItem, loadCart, saveCart } from '@/lib/cart';
+import { clearPrefill, loadPrefill, savePrefill } from '@/lib/prefill';
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import { getBrowserClient } from '@/lib/supabase-browser';
@@ -179,6 +180,7 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      savePrefill({ ...loadPrefill(), email: session.user.email ?? '' });
       // creates the customer row on first sign-in and links earlier guest orders with this email
       const ensured = await db.rpc('ensure_customer');
       if (ensured.error) return live && setError('We could not load your account. Please try again.');
@@ -244,7 +246,14 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
     <div>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-muted">Signed in as {session.user.email}</p>
-        <button type="button" class="btn btn-ghost" onClick={() => void db.auth.signOut()}>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          onClick={() => {
+            clearPrefill();
+            void db.auth.signOut();
+          }}
+        >
           Sign out
         </button>
       </div>

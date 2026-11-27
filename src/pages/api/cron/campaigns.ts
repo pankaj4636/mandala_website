@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { createClient } from '@supabase/supabase-js';
 import {
   PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -13,6 +14,7 @@ import {
   EMAIL_TOKEN_SECRET,
   POSTAL_ADDRESS,
   RESEND_API_KEY,
+  SENTRY_DSN,
   SUPABASE_SERVICE_ROLE_KEY,
 } from 'astro:env/server';
 import { runDueCampaign } from '@/lib/campaign-service';
@@ -97,7 +99,7 @@ export const POST: APIRoute = async ({ request, site }) => {
     );
     return Response.json({ ...result, welcomes, alerts, carts });
   } catch (e) {
-    console.error('campaign run failed', e instanceof Error ? e.message : e);
+    await reportError(SENTRY_DSN, 'cron/campaigns', e);
     return new Response('error', { status: 500 });
   }
 };

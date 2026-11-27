@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_RAZORPAY_KEY_ID, PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { CRON_SECRET, RAZORPAY_KEY_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { CRON_SECRET, RAZORPAY_KEY_SECRET, SENTRY_DSN, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import { createReconcileStore } from '@/lib/campaign-supabase';
 import { isCronAuthorised } from '@/lib/cron-auth';
 import { fetchRazorpayPayments, runReconciliation } from '@/lib/reconcile-service';
@@ -26,7 +27,7 @@ export const POST: APIRoute = async ({ request }) => {
     });
     return Response.json(r);
   } catch (e) {
-    console.error('reconciliation failed', e instanceof Error ? e.message : e);
+    await reportError(SENTRY_DSN, 'cron/reconcile', e);
     return new Response('error', { status: 500 });
   }
 };

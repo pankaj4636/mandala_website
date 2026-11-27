@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { SENTRY_DSN, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import { createNotifyRepo } from '@/lib/checkout-supabase';
 import { requestNotify, type NotifyRequest } from '@/lib/notify-service';
 
@@ -35,7 +36,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     const r = await requestNotify(body, createNotifyRepo(db));
     return r.ok ? json({ message: r.message }) : json({ error: r.error }, r.status);
   } catch (err) {
-    console.error('notify failed', err instanceof Error ? err.message : err);
+    await reportError(SENTRY_DSN, 'notify', err);
     return json({ error: 'Something went wrong. Please try again.' }, 500);
   }
 };

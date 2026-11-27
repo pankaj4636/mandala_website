@@ -7,6 +7,7 @@ import WhatsAppButton from '@/components/WhatsAppButton.astro';
 import MandalaLoader from '@/components/MandalaLoader.astro';
 import AnnouncementBar from '@/components/AnnouncementBar.astro';
 import TransitionMandala from '@/components/TransitionMandala.astro';
+import { PUBLIC_CF_ANALYTICS_TOKEN } from 'astro:env/client';
 import { getSettings } from '@/lib/catalogue';
 import type { WaContext } from '@/lib/whatsapp';
 
@@ -33,6 +34,14 @@ const settings = await getSettings();
     <SiteHeader />
   </Fragment>
   <slot />
+  {PUBLIC_CF_ANALYTICS_TOKEN && (
+    <script
+      is:inline
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon={JSON.stringify({ token: PUBLIC_CF_ANALYTICS_TOKEN })}
+    />
+  )}
   <SiteFooter slot="footer" settings={settings} />
   <Fragment slot="after">
     <WhatsAppButton number={settings.contact.whatsapp} email={settings.contact.email} context={whatsapp} />

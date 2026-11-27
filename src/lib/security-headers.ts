@@ -7,12 +7,12 @@
 export function buildCsp(): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com",
+    "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://res.cloudinary.com https://*.razorpay.com",
     "media-src 'self' https://res.cloudinary.com",
     "font-src 'self'",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.cloudinary.com https://api.razorpay.com https://lumberjack.razorpay.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.cloudinary.com https://api.razorpay.com https://lumberjack.razorpay.com https://cloudflareinsights.com",
     'frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com',
     "object-src 'none'",
     "base-uri 'self'",

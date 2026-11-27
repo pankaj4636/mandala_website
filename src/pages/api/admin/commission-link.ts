@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { RAZORPAY_KEY_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { RAZORPAY_KEY_SECRET, SENTRY_DSN, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import { PUBLIC_RAZORPAY_KEY_ID } from 'astro:env/client';
 import { requireAdmin } from '@/lib/admin-auth';
 import { buildPaymentLink, createPaymentLink } from '@/lib/commission-payment';
@@ -53,7 +54,7 @@ export const POST: APIRoute = async ({ request }) => {
       await db.from('commissions').update({ razorpay_payment_link_id: link.id }).eq('id', b.commissionId);
     return json({ url: link.shortUrl, amountPaise: amount });
   } catch (err) {
-    console.error('payment link failed', err instanceof Error ? err.message : err);
+    await reportError(SENTRY_DSN, 'admin/commission-link', err);
     return json({ error: 'Could not create the link.' }, 502);
   }
 };

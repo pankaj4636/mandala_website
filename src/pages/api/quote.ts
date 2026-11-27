@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { SENTRY_DSN, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import { quoteCheckout, type QuoteRequest } from '@/lib/checkout-service';
 import { createCheckoutRepo } from '@/lib/checkout-supabase';
 
@@ -38,7 +39,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     const q = await quoteCheckout(body, { repo: createCheckoutRepo(db), customerId: null, now: new Date() });
     return q.ok ? json(q) : json({ error: q.error }, q.status);
   } catch (err) {
-    console.error('quote failed', err instanceof Error ? err.message : err);
+    await reportError(SENTRY_DSN, 'quote', err);
     return json({ error: 'Could not price your cart. Please try again.' }, 500);
   }
 };

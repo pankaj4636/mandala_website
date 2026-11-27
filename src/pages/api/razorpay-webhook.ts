@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { PUBLIC_CONTACT_EMAIL, PUBLIC_SITE_NAME } from 'astro:env/client';
@@ -6,6 +7,7 @@ import {
   EMAIL_FROM,
   RAZORPAY_WEBHOOK_SECRET,
   RESEND_API_KEY,
+  SENTRY_DSN,
   SUPABASE_SERVICE_ROLE_KEY,
 } from 'astro:env/server';
 import { createPaymentRepo } from '@/lib/checkout-supabase';
@@ -60,7 +62,7 @@ export const POST: APIRoute = async ({ request, site }) => {
     });
     return new Response(r.body, { status: r.status });
   } catch (err) {
-    console.error('webhook failed', err instanceof Error ? err.message : err);
+    await reportError(SENTRY_DSN, 'razorpay-webhook', err);
     // 500 makes Razorpay retry, which is what we want for a transient database error
     return new Response('error', { status: 500 });
   }

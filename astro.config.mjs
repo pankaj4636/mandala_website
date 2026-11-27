@@ -40,6 +40,7 @@ export default defineConfig({
       PUBLIC_SUPABASE_ANON_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
       PUBLIC_CLOUDINARY_CLOUD_NAME: envField.string({ context: 'client', access: 'public', optional: true }),
       PUBLIC_RAZORPAY_KEY_ID: envField.string({ context: 'client', access: 'public', optional: true }),
+      PUBLIC_CF_ANALYTICS_TOKEN: envField.string({ context: 'client', access: 'public', optional: true }),
       PUBLIC_TURNSTILE_SITE_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
 
       // secrets — server only, never bundled (NFR-SC-05)
@@ -54,6 +55,7 @@ export default defineConfig({
       EMAIL_FROM: envField.string({ context: 'server', access: 'secret', optional: true }),
       DEPLOY_HOOK_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       RESEND_WEBHOOK_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      SENTRY_DSN: envField.string({ context: 'server', access: 'secret', optional: true }),
       POSTAL_ADDRESS: envField.string({ context: 'server', access: 'secret', optional: true }),
       EMAIL_TOKEN_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
     },

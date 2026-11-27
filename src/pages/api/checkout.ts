@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { reportError } from '@/lib/error-report';
 import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_RAZORPAY_KEY_ID, PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { RAZORPAY_KEY_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { RAZORPAY_KEY_SECRET, SENTRY_DSN, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import { startCheckout, type CheckoutRequest } from '@/lib/checkout-service';
 import { createCheckoutRepo, createRazorpayGateway } from '@/lib/checkout-supabase';
 
@@ -44,7 +45,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     // the pay page (next commit) opens Razorpay for this order; the token lets a guest return to it
     return json({ redirect: `/pay/${result.orderId}?t=${encodeURIComponent(result.accessToken)}` });
   } catch (err) {
-    console.error('checkout failed', err instanceof Error ? err.message : err);
+    await reportError(SENTRY_DSN, 'checkout', err);
     return json(
       { error: 'Something went wrong on our side. You have not been charged. Please try again.' },
       500,

@@ -19,15 +19,17 @@ npm run dev             # http://localhost:4321
 
 ## Scripts
 
-| Script            | What it does                                               |
-| ----------------- | ---------------------------------------------------------- |
-| `npm run dev`     | Astro dev server                                           |
-| `npm run build`   | Production build (static pages + Cloudflare worker)        |
-| `npm run check`   | Astro + TypeScript type check                              |
-| `npm run lint`    | ESLint                                                     |
-| `npm run format`  | Prettier                                                   |
-| `npm test`        | Vitest unit tests                                          |
-| `npm run budgets` | Fails if JS/CSS bundle budgets (NFR-PF-04/05) are exceeded |
+| Script             | What it does                                                                      |
+| ------------------ | --------------------------------------------------------------------------------- |
+| `npm run dev`      | Astro dev server                                                                  |
+| `npm run build`    | Production build (static pages + Cloudflare worker)                               |
+| `npm run check`    | Astro + TypeScript type check                                                     |
+| `npm run lint`     | ESLint                                                                            |
+| `npm run format`   | Prettier                                                                          |
+| `npm test`         | Vitest unit tests                                                                 |
+| `npm run budgets`  | Fails if JS/CSS/font budgets (NFR-PF-04..06) are exceeded                         |
+| `npm run db:test`  | Applies all migrations + seed to in-memory Postgres and runs RLS/behaviour checks |
+| `npm run coverage` | Unit tests with the 80% coverage gate (NFR-MT-02)                                 |
 
 ## Project layout
 
@@ -44,4 +46,41 @@ tests/          unit (Vitest) and e2e (Playwright)
 docs/           SRS and guides
 ```
 
-See `docs/SRS.md` §10 for the phase plan.
+## Database
+
+```bash
+npx supabase start          # local Postgres + Auth (needs Docker)
+npx supabase db reset       # applies supabase/migrations and seed.sql
+npm run db:test             # same SQL against in-memory Postgres, no Docker
+```
+
+Without `PUBLIC_SUPABASE_URL`/`PUBLIC_SUPABASE_ANON_KEY` the site builds from the sample
+fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
+
+## Progress (SRS §10.1)
+
+- [x] **Week 1 — Foundation:** Astro + TS strict, Tailwind tokens, self-hosted fonts, ESLint/Prettier,
+      Cloudflare adapter + typed env, Vitest, bundle budgets, GitHub Actions + Lighthouse CI,
+      21-table schema with RLS, seed, core logic (money, shipping, offers, pricing, WhatsApp,
+      Cloudinary, signed tokens)
+- [x] **Week 2 — Brand experience:** SEO layout, header/footer, WhatsApp button, mandala loader,
+      homepage (hero, detail reveal, featured works, artist, commission teaser, trust strip), Herstory
+- [ ] Week 3 — Catalogue: collection + filters, artwork pages, zoom, wall preview, sitemap
+- [ ] Week 4 — Commerce: cart, reservations, Razorpay checkout + webhooks, order emails, PDFs
+- [ ] Week 5 — Offers UI and customer accounts
+- [ ] Week 6 — Email automation
+- [ ] Week 7 — Admin panel, commissions page + sketch pad, contact, policies
+- [ ] Week 8 — Hardening and launch
+
+## Placeholders to replace (SRS §10.3)
+
+| What                                       | Where                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| Brand name, artist name, domain, Instagram | `src/lib/site.ts`, `astro.config.mjs` (`site`)                                  |
+| Her story, tools, meaning                  | `src/content/herstory.ts`                                                       |
+| Portrait and 20 s process video            | `src/lib/site.ts` (`artistPortrait`, `processVideo`)                            |
+| Loader mandalas (traced from her work)     | `src/data/loader-mandalas.json` (now generated geometry)                        |
+| Artwork photos, prices, stories            | Supabase via admin (sample data in `supabase/seed.sql`, `src/data/fixtures.ts`) |
+| WhatsApp number, email, shipping rates     | `settings` table / `.env`                                                       |
+
+Every placeholder mandala comes from `scripts/generate-placeholders.mjs`.

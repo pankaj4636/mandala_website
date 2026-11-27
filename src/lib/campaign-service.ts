@@ -10,6 +10,7 @@ import {
   type MarketingCtx,
   type OfferInfo,
 } from './marketing-emails';
+import type { Email } from './order-emails';
 import type { SendEmail } from './resend';
 
 export interface Campaign {
@@ -84,4 +85,25 @@ export async function runDueCampaign(
   const finished = people.length < batch;
   if (finished) await repo.finish(c.id);
   return { campaignId: c.id, sent, failed, finished };
+}
+
+/** Renders a campaign for one address without sending to anyone else: the "send test to me" preview. */
+export async function buildTestEmail(
+  repo: Pick<CampaignRepo, 'loadArtworks' | 'loadOffer'>,
+  c: Campaign,
+  to: string,
+  ctx: MarketingCtx,
+): Promise<{ ok: true; email: Email } | { ok: false; reason: string }> {
+  const artworks = c.artwork_ids.length ? await repo.loadArtworks(c.artwork_ids) : [];
+  const who = { subscriberId: '00000000-0000-0000-0000-000000000000', email: to };
+  let email: Email;
+  if (c.kind === 'offer') {
+    const offer = c.offer_id ? await repo.loadOffer(c.offer_id) : null;
+    if (!offer) return { ok: false, reason: 'That offer has ended or is switched off.' };
+    email = await offerEmail(offer, artworks, who, ctx, c.subject);
+  } else if (c.kind === 'new_artwork') {
+    if (artworks.length === 0) return { ok: false, reason: 'None of its artworks are published.' };
+    email = await newArtworkEmail(artworks, who, ctx);
+  } else return { ok: false, reason: 'This kind of campaign cannot be previewed.' };
+  return { ok: true, email: { ...email, to, subject: `[TEST] ${c.subject || email.subject}` } };
 }

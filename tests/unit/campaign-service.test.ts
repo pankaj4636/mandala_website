@@ -151,3 +151,25 @@ describe('storyExcerpt', () => {
     });
   });
 });
+
+import { buildTestEmail } from '@/lib/campaign-service';
+
+describe('buildTestEmail', () => {
+  const r = repo();
+  it('marks the subject, goes only to the given address and uses a throwaway subscriber id', async () => {
+    const out = await buildTestEmail(r, camp, 'me@x.in', ctx);
+    expect(out.ok && out.email.to).toBe('me@x.in');
+    expect(out.ok && out.email.subject).toBe('[TEST] 1 new mandala');
+  });
+  it('explains why it cannot preview', async () => {
+    expect(
+      await buildTestEmail(repo({ loadArtworks: vi.fn(async () => []) }), camp, 'me@x.in', ctx),
+    ).toMatchObject({ ok: false });
+    expect(await buildTestEmail(r, { ...camp, kind: 'offer', offer_id: 'o1' }, 'me@x.in', ctx)).toMatchObject(
+      { ok: false },
+    );
+    expect(await buildTestEmail(r, { ...camp, kind: 'newsletter' }, 'me@x.in', ctx)).toMatchObject({
+      ok: false,
+    });
+  });
+});

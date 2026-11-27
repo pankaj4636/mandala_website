@@ -62,6 +62,18 @@ export default function CampaignsTab({ db }: TabProps) {
   };
   useEffect(() => void load(), []);
 
+  async function sendTest(id: string) {
+    setMsg(null);
+    const session = (await db.auth.getSession()).data.session;
+    const res = await fetch('/api/admin/campaign-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
+      body: JSON.stringify({ campaignId: id }),
+    });
+    const body = (await res.json()) as { error?: string; sentTo?: string };
+    setMsg(res.ok ? `Test sent to ${body.sentTo ?? 'you'}.` : (body.error ?? 'Could not send the test.'));
+  }
+
   async function cancel(id: string) {
     const { error } = await db
       .from('email_campaigns')
@@ -196,7 +208,10 @@ export default function CampaignsTab({ db }: TabProps) {
                     {r.orders}
                     {r.revenuePaise > 0 ? ` (${formatINR(r.revenuePaise)})` : ''}
                   </td>
-                  <td>
+                  <td class="whitespace-nowrap">
+                    <button class="mr-3 underline" onClick={() => void sendTest(c.id)}>
+                      Send test to me
+                    </button>
                     {canCancel(c) && (
                       <button class="underline" onClick={() => void cancel(c.id)}>
                         Cancel

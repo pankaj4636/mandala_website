@@ -20,8 +20,10 @@
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/cloudflare": "^14.4.9",
+    "@astrojs/preact": "^6.1.6",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.13",
+    "preact": "^11.2.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   },

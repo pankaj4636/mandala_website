@@ -1,12 +1,16 @@
 // @ts-check
 import { defineConfig, envField } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import preact from '@astrojs/preact';
 import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
   site: 'https://example.com', // TODO: replace with the artist's domain (open item §10.3)
   trailingSlash: 'never',
+
+  // Preact (~3 KB) for interactive islands only: cart, filters, admin forms (SRS §6.1).
+  integrations: [preact({ compat: false })],
 
   // Public pages are prerendered (SSG) by default; cart, checkout, account,
   // order status, webhooks and admin opt in to SSR with `export const prerender = false`.

@@ -1,0 +1,24 @@
+---
+/** Bare layout for /admin: no storefront chrome, never indexed, never framed (NFR-SC-01, FR-SE-03). */
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title}</title>
+  </head>
+  <body class="bg-canvas text-ink">
+    <slot />
+  </body>
+</html>

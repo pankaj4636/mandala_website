@@ -1,0 +1,21 @@
+---
+/** /admin: the artist's dashboard. A static shell; the island signs in and RLS limits what an admin session can read and write. */
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminApp from '@/components/admin/AdminApp';
+import {
+  PUBLIC_CLOUDINARY_CLOUD_NAME,
+  PUBLIC_SUPABASE_ANON_KEY,
+  PUBLIC_SUPABASE_URL,
+} from 'astro:env/client';
+
+export const prerender = false; // SSR so the no-store and frame headers are sent on every request
+---
+
+<AdminLayout title="Admin">
+  <AdminApp
+    client:only="preact"
+    supabaseUrl={PUBLIC_SUPABASE_URL ?? ''}
+    anonKey={PUBLIC_SUPABASE_ANON_KEY ?? ''}
+    cloudName={PUBLIC_CLOUDINARY_CLOUD_NAME ?? ''}
+  />
+</AdminLayout>

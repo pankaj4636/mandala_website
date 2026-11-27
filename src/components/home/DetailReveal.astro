@@ -1,0 +1,184 @@
+---
+/**
+ * FR-HM-02: on scroll, zoom from the whole mandala to pen-stroke level and reveal the
+ * hours, pen size and stroke count from the artwork's data.
+ * CSS scroll-driven animations only (no JS). Browsers without support, and visitors who
+ * prefer reduced motion, get a static whole + detail pair instead.
+ */
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import { mainImage, type Artwork } from '@/lib/types';
+
+interface Props {
+  artwork: Artwork;
+}
+const { artwork: a } = Astro.props;
+const img = mainImage(a);
+const nf = new Intl.NumberFormat('en-IN');
+const stats = [
+  a.hoursTaken && { value: nf.format(a.hoursTaken), label: 'hours by hand' },
+  a.penSize && { value: a.penSize, label: 'pen nib' },
+  a.strokeCount && { value: nf.format(a.strokeCount), label: 'individual strokes' },
+].filter((s): s is { value: string; label: string } => Boolean(s));
+---
+
+{img && (
+  <section class="reveal" aria-labelledby="reveal-title">
+    <div class="reveal__sticky">
+      <div class="reveal__frame">
+        <ArtworkImage image={img} sizes="250vw" aspect={1} class="reveal__img" />
+      </div>
+      <div class="reveal__copy container-page">
+        <p class="eyebrow text-gold">Look closer</p>
+        <h2 id="reveal-title" class="mt-3 max-w-[16ch] text-4xl sm:text-5xl">
+          Every line in <em>{a.title}</em> was drawn by hand.
+        </h2>
+        <dl class="mt-8 grid max-w-xl grid-cols-3 gap-4">
+          {stats.map((s) => (
+            <div class="reveal__stat">
+              <dt class="order-2 text-xs tracking-wide text-muted uppercase sm:text-sm">{s.label}</dt>
+              <dd class="order-1 font-heading text-3xl tabular-nums sm:text-4xl">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  </section>
+)}
+
+<!--
+  is:inline: the CSS minifier folds animation longhands into the `animation` shorthand,
+  which silently drops animation-timeline and kills the scroll-driven effect.
+-->
+<style is:inline>
+  .reveal {
+    position: relative;
+    height: 260vh;
+    view-timeline-name: --reveal;
+  }
+  .reveal__sticky {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    display: grid;
+  }
+  .reveal__frame,
+  .reveal__copy {
+    grid-area: 1 / 1;
+  }
+  .reveal__frame {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .reveal__frame .reveal__img {
+    width: min(88vw, 78vh);
+    transform-origin: 62% 38%;
+    animation: reveal-zoom linear both;
+    animation-timeline: --reveal;
+    animation-range: contain 0% contain 70%;
+  }
+  .reveal__copy {
+    align-self: end;
+    padding-bottom: 12vh;
+    position: relative;
+    z-index: 1;
+    opacity: 0;
+    animation: reveal-copy linear both;
+    animation-timeline: --reveal;
+    animation-range: contain 45% contain 75%;
+  }
+  .reveal__copy::before {
+    content: '';
+    position: absolute;
+    inset: -4rem -100vw -12vh;
+    z-index: -1;
+    background: linear-gradient(to top, var(--color-ivory) 55%, transparent);
+  }
+  .reveal__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-top: 1px solid var(--color-gold);
+    padding-top: 0.75rem;
+  }
+  @keyframes reveal-zoom {
+    from {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(5.5);
+    }
+  }
+  @keyframes reveal-copy {
+    from {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Static fallback: no scroll-driven animation support, or reduced motion. */
+  @supports not (animation-timeline: view()) {
+    .reveal {
+      height: auto;
+    }
+    .reveal__sticky {
+      position: static;
+      height: auto;
+      grid-template-columns: 1fr;
+      padding-block: 4rem;
+    }
+    .reveal__frame .reveal__img {
+      width: min(88vw, 32rem);
+      transform: scale(2.4);
+      animation: none;
+    }
+    .reveal__frame {
+      max-width: min(88vw, 32rem);
+      margin-inline: auto;
+      aspect-ratio: 1;
+    }
+    .reveal__copy {
+      grid-area: auto;
+      opacity: 1;
+      animation: none;
+      padding: 2.5rem 1.25rem 0;
+    }
+    .reveal__copy::before {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      height: auto;
+    }
+    .reveal__sticky {
+      position: static;
+      height: auto;
+      padding-block: 4rem;
+    }
+    .reveal__frame {
+      max-width: min(88vw, 32rem);
+      margin-inline: auto;
+      aspect-ratio: 1;
+    }
+    .reveal__frame .reveal__img {
+      transform: scale(2.4);
+      animation: none;
+    }
+    .reveal__copy {
+      grid-area: auto;
+      opacity: 1;
+      animation: none;
+      padding-top: 2.5rem;
+    }
+    .reveal__copy::before {
+      display: none;
+    }
+  }
+</style>

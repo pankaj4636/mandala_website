@@ -128,3 +128,23 @@ describe('whatsappSummary', () => {
     expect(t).toContain('colours: blue');
   });
 });
+
+import { signUpload } from '@/lib/cloudinary';
+
+describe('signUpload', () => {
+  it('matches the documented Cloudinary signature recipe (sorted params + secret, SHA-1)', async () => {
+    const r = await signUpload('secret', 'commissions', 1700000000);
+    const data = new TextEncoder().encode(
+      'allowed_formats=jpg,jpeg,png,webp&folder=commissions&timestamp=1700000000secret',
+    );
+    const want = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', data)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    expect(r.signature).toBe(want);
+    expect(r.params).toEqual({
+      allowed_formats: 'jpg,jpeg,png,webp',
+      folder: 'commissions',
+      timestamp: 1700000000,
+    });
+  });
+});

@@ -178,3 +178,34 @@ export function createStockAlertRepo(db: SupabaseClient, cloudName: string): Sto
     loadArtworks: artworks.loadArtworks,
   };
 }
+
+import type { CommissionRepo } from './commission-service';
+
+export function createCommissionRepo(db: SupabaseClient): CommissionRepo {
+  return {
+    async create(c) {
+      const row = must(
+        await db
+          .from('commissions')
+          .insert({
+            name: c.name,
+            phone: c.phone,
+            email: c.email,
+            occasion: c.occasion,
+            size: c.size,
+            colours: c.colours,
+            meaning: c.meaning,
+            budget_band: c.budgetBand,
+            deadline: c.deadline,
+            reference_artwork_id: c.referenceArtworkId,
+            reference_urls: c.referenceUrls,
+            sketch_url: c.sketchUrl,
+          })
+          .select('ref')
+          .single(),
+        'commission',
+      ) as { ref: string };
+      return row.ref;
+    },
+  };
+}

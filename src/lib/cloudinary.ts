@@ -48,3 +48,25 @@ export function srcset(
     })
     .join(', ');
 }
+
+/**
+ * Signed browser upload parameters (FR-CM-03). The browser uploads straight to Cloudinary, so image bytes never
+ * pass through the Worker. The signature fixes the folder and allowed formats, so a leaked signature cannot be
+ * used for anything else, and it expires with the timestamp (Cloudinary rejects stale ones after an hour).
+ */
+export const UPLOAD_FORMATS = 'jpg,jpeg,png,webp';
+
+export async function signUpload(
+  apiSecret: string,
+  folder: string,
+  timestamp: number,
+): Promise<{ signature: string; params: { folder: string; timestamp: number; allowed_formats: string } }> {
+  const params = { allowed_formats: UPLOAD_FORMATS, folder, timestamp };
+  const toSign = Object.entries(params)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('&');
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(toSign + apiSecret));
+  const signature = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { signature, params };
+}

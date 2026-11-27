@@ -8,10 +8,9 @@ const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 p
 
 interface Props {
   turnstileKey?: string | undefined;
-  referenceArtworkId?: string | undefined;
 }
 
-export default function CommissionForm({ turnstileKey, referenceArtworkId }: Props) {
+export default function CommissionForm({ turnstileKey }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [sketch, setSketch] = useState<Blob | null>(null);
@@ -60,7 +59,8 @@ export default function CommissionForm({ turnstileKey, referenceArtworkId }: Pro
               'website',
             ].map((k) => [k, d.get(k)]),
           ),
-          referenceArtworkId,
+          // "Order in my colours" links here with ?from=<artwork slug> (FR-CL-12)
+          referenceArtworkSlug: new URLSearchParams(location.search).get('from') ?? undefined,
           referenceUrls,
           sketchUrl,
           turnstileToken: d.get('cf-turnstile-response'),

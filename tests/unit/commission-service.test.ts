@@ -96,6 +96,14 @@ describe('submitCommission', () => {
     });
     expect(cleanUrls(undefined, prefix, 3)).toEqual([]);
   });
+  it('keeps a valid artwork slug and drops a bad one', async () => {
+    const a = deps();
+    await submitCommission({ ...good, referenceArtworkSlug: 'lotus-of-stillness' }, a.d);
+    expect(a.created[0]?.referenceArtworkSlug).toBe('lotus-of-stillness');
+    const b = deps();
+    await submitCommission({ ...good, referenceArtworkSlug: '../x' }, b.d);
+    expect(b.created[0]?.referenceArtworkSlug).toBeNull();
+  });
   it('drops unknown dropdown values instead of storing them', async () => {
     const { d, created } = deps();
     await submitCommission({ ...good, budgetBand: 'free please', size: 'huge' }, d);

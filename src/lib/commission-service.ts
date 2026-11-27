@@ -43,7 +43,7 @@ export interface CommissionInput {
   meaning?: unknown;
   budgetBand?: unknown;
   deadline?: unknown;
-  referenceArtworkId?: unknown;
+  referenceArtworkSlug?: unknown;
   referenceUrls?: unknown;
   sketchUrl?: unknown;
   website?: unknown;
@@ -60,7 +60,8 @@ export interface NewCommission {
   meaning: string | null;
   budgetBand: string | null;
   deadline: string | null;
-  referenceArtworkId: string | null;
+  /** slug of the artwork the buyer wants "in my colours"; the repo turns it into an id */
+  referenceArtworkSlug: string | null;
   referenceUrls: string[];
   sketchUrl: string | null;
 }
@@ -76,7 +77,6 @@ export type CommissionResult =
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const orNull = (s: string) => (s === '' ? null : s);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const oneOf = (v: string, list: readonly string[]) => (list.includes(v) ? v : '');
 
 const isoDate = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -176,7 +176,7 @@ export async function submitCommission(
   if (refUrls === null) return bad('referenceUrls', 'You can add up to 3 reference images.');
   const sketch = cleanUrls(input.sketchUrl ? [input.sketchUrl] : [], deps.uploadPrefix, 1);
   if (sketch === null) return bad('sketchUrl', 'The sketch could not be attached.');
-  const artworkId = str(input.referenceArtworkId, 40);
+  const artworkSlug = str(input.referenceArtworkSlug, 100);
 
   const c: NewCommission = {
     name,
@@ -188,7 +188,7 @@ export async function submitCommission(
     meaning: orNull(str(input.meaning, 1500)),
     budgetBand: orNull(oneOf(str(input.budgetBand, 60), BUDGET_BANDS)),
     deadline: orNull(deadline),
-    referenceArtworkId: UUID.test(artworkId) ? artworkId : null,
+    referenceArtworkSlug: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(artworkSlug) ? artworkSlug : null,
     referenceUrls: refUrls,
     sketchUrl: sketch[0] ?? null,
   };

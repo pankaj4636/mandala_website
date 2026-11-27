@@ -184,6 +184,11 @@ import type { CommissionRepo } from './commission-service';
 export function createCommissionRepo(db: SupabaseClient): CommissionRepo {
   return {
     async create(c) {
+      let artworkId: string | null = null;
+      if (c.referenceArtworkSlug) {
+        const a = await db.from('artworks').select('id').eq('slug', c.referenceArtworkSlug).maybeSingle();
+        artworkId = (a.data as { id: string } | null)?.id ?? null;
+      }
       const row = must(
         await db
           .from('commissions')
@@ -197,7 +202,7 @@ export function createCommissionRepo(db: SupabaseClient): CommissionRepo {
             meaning: c.meaning,
             budget_band: c.budgetBand,
             deadline: c.deadline,
-            reference_artwork_id: c.referenceArtworkId,
+            reference_artwork_id: artworkId,
             reference_urls: c.referenceUrls,
             sketch_url: c.sketchUrl,
           })

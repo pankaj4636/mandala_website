@@ -12,7 +12,7 @@ const STATIC_ROUTES = [
   '/prints',
   '/about',
   '/contact',
-  '/commissions',
+  '/commission',
   '/policies/shipping',
   '/policies/returns',
   '/policies/privacy',

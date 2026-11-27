@@ -1,5 +1,5 @@
 ---
-/** /commissions: how it works, the symmetry sketch pad and the request form (FR-CM-01..04). */
+/** /commission: how it works, the symmetry sketch pad and the request form (FR-CM-01..04). */
 import SiteLayout from '@/layouts/SiteLayout.astro';
 import CommissionForm from '@/components/commission/CommissionForm';
 import { PUBLIC_TURNSTILE_SITE_KEY } from 'astro:env/client';
@@ -29,7 +29,6 @@ const steps = [
     d: 'Your finished mandala is signed, framed, packed safely and shipped to you.',
   },
 ];
-const artwork = Astro.url.searchParams.get('artwork') ?? undefined;
 ---
 
 <SiteLayout
@@ -38,7 +37,7 @@ const artwork = Astro.url.searchParams.get('artwork') ?? undefined;
   jsonLd={[
     breadcrumbLd([
       { name: 'Home', url: new URL('/', site).toString() },
-      { name: 'Commissions', url: new URL('/commissions', site).toString() },
+      { name: 'Commissions', url: new URL('/commission', site).toString() },
     ]),
   ]}
 >
@@ -66,7 +65,7 @@ const artwork = Astro.url.searchParams.get('artwork') ?? undefined;
         Tell us about it
       </h2>
       <div class="mt-6">
-        <CommissionForm client:load turnstileKey={PUBLIC_TURNSTILE_SITE_KEY} referenceArtworkId={artwork} />
+        <CommissionForm client:load turnstileKey={PUBLIC_TURNSTILE_SITE_KEY} />
       </div>
     </section>
   </div>

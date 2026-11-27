@@ -1,0 +1,107 @@
+---
+import Icon from '@/components/icons/Icon.astro';
+import { SITE } from '@/lib/site';
+import { waLink, waMessage } from '@/lib/whatsapp';
+import type { SiteSettings } from '@/lib/types';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+const year = new Date().getFullYear();
+
+const groups = [
+  {
+    title: 'Shop',
+    links: [
+      { href: '/collection', label: 'All artworks' },
+      { href: '/originals', label: 'Originals' },
+      { href: '/prints', label: 'Prints' },
+      { href: '/gifts', label: 'Gifts' },
+      { href: '/offers', label: 'Offers' },
+    ],
+  },
+  {
+    title: 'Studio',
+    links: [
+      { href: '/about', label: 'Herstory' },
+      { href: '/commission', label: 'Commission a mandala' },
+      { href: '/in-homes', label: 'In real homes' },
+      { href: '/contact', label: 'Contact & FAQ' },
+    ],
+  },
+  {
+    title: 'Help',
+    links: [
+      { href: '/policies/shipping', label: 'Shipping' },
+      { href: '/policies/returns', label: 'Returns' },
+      { href: '/policies/privacy', label: 'Privacy' },
+      { href: '/policies/terms', label: 'Terms' },
+      { href: '/account', label: 'Your account' },
+    ],
+  },
+];
+---
+
+<footer class="mt-24 border-t border-hairline bg-surface">
+  <div class="container-page grid gap-12 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+    <div>
+      <p class="font-heading text-3xl">{SITE.name}</p>
+      <p class="mt-3 max-w-xs text-muted">{SITE.tagline}.</p>
+      <ul class="mt-6 flex flex-col gap-3 text-[0.9375rem]">
+        <li>
+          <a
+            href={waLink(settings.contact.whatsapp, waMessage({ page: 'general' }))}
+            class="inline-flex items-center gap-2 hover:text-accent"
+            rel="noopener"
+            target="_blank"
+          >
+            <Icon name="whatsapp" size={20} /> WhatsApp — replies within {settings.contact.reply_hours} h
+          </a>
+        </li>
+        <li>
+          <a
+            href={`mailto:${settings.contact.email}`}
+            class="inline-flex items-center gap-2 hover:text-accent"
+          >
+            <Icon name="mail" size={20} />
+            {settings.contact.email}
+          </a>
+        </li>
+        {SITE.instagram && (
+          <li>
+            <a
+              href={SITE.instagram}
+              class="inline-flex items-center gap-2 hover:text-accent"
+              rel="noopener me"
+            >
+              <Icon name="instagram" size={20} /> Instagram
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
+    {groups.map((g) => (
+      <nav aria-label={g.title}>
+        <p class="eyebrow">{g.title}</p>
+        <ul class="mt-4 flex flex-col gap-2.5 text-[0.9375rem]">
+          {g.links.map((l) => (
+            <li>
+              <a href={l.href} class="text-ink/80 hover:text-ink">
+                {l.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ))}
+  </div>
+  <div class="border-t border-hairline">
+    <div class="container-page flex flex-col gap-2 py-6 text-sm text-muted sm:flex-row sm:justify-between">
+      <p>
+        © {year} {SITE.name}. Every mandala drawn by hand.
+      </p>
+      <p>Prices in INR · Shipping across India · Secure payments by Razorpay</p>
+    </div>
+  </div>
+</footer>

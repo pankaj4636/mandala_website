@@ -1,0 +1,61 @@
+---
+/** Inline line icons (no icon font, no library). Decorative unless `label` is given. */
+interface Props {
+  name:
+    | 'bag'
+    | 'user'
+    | 'menu'
+    | 'close'
+    | 'whatsapp'
+    | 'mail'
+    | 'instagram'
+    | 'arrow-right'
+    | 'heart'
+    | 'shield'
+    | 'box'
+    | 'truck'
+    | 'certificate'
+    | 'chat';
+  size?: number;
+  label?: string;
+  class?: string;
+}
+const { name, size = 22, label, class: cls } = Astro.props;
+const paths: Record<Props['name'], string> = {
+  bag: 'M6 7h12l-1 13H7L6 7Zm3 0V5a3 3 0 0 1 6 0v2',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  close: 'M6 6l12 12M18 6 6 18',
+  whatsapp:
+    'M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1L3.5 20.5Zm5.3-11.7c.2-.5.5-.5.8-.5h.6c.2 0 .4 0 .6.5l.8 1.9c.1.2 0 .4-.1.6l-.6.7c-.1.1-.2.3 0 .5.5.9 1.5 1.9 2.5 2.4.2.1.4.1.5 0l.8-.9c.2-.2.3-.2.6-.1l1.8.9c.3.1.4.2.4.4 0 .8-.4 1.6-1.3 1.9-.9.3-2 .3-4.1-.9-2.2-1.3-3.5-3.5-3.8-4.2-.3-.7-.3-1.8.3-2.8Z',
+  mail: 'M4 6h16v12H4V6Zm0 0 8 7 8-7',
+  instagram:
+    'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5.5-9.5h.01',
+  'arrow-right': 'M5 12h14m-5-5 5 5-5 5',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
+  shield: 'M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4',
+  box: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Zm0 0L12 12m0 0 9-4.5M12 12v9',
+  truck:
+    'M3 6h11v10H3V6Zm11 4h4l3 3v3h-7v-6ZM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  certificate: 'M5 4h14v12H5V4Zm3 4h8M8 11h5m1 5 1.5 4 1.5-1.5L18.5 20 20 16',
+  chat: 'M4 5h16v11H9l-5 4V5Zm4 5h8',
+};
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class={cls}
+  aria-hidden={label ? undefined : 'true'}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+>
+  <path d={paths[name]}></path>
+</svg>

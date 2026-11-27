@@ -1,0 +1,92 @@
+---
+/** Site header. Mobile menu is a <details> element: works with zero JavaScript. */
+import Icon from '@/components/icons/Icon.astro';
+import { SITE } from '@/lib/site';
+
+const nav = [
+  { href: '/collection', label: 'Collection' },
+  { href: '/originals', label: 'Originals' },
+  { href: '/prints', label: 'Prints' },
+  { href: '/commission', label: 'Commission' },
+  { href: '/about', label: 'Herstory' },
+  { href: '/contact', label: 'Contact' },
+];
+const path = Astro.url.pathname;
+const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+---
+
+<header class="sticky top-0 z-40 border-b border-hairline bg-ivory/90 backdrop-blur supports-[backdrop-filter]:bg-ivory/75">
+  <div class="container-page flex h-16 items-center justify-between gap-4 lg:h-20">
+    <a href="/" class="font-heading text-2xl tracking-tight lg:text-3xl" aria-label={`${SITE.name} — home`}>
+      {SITE.name}
+    </a>
+
+    <nav aria-label="Main" class="hidden lg:block">
+      <ul class="flex items-center gap-8 text-[0.9375rem]">
+        {nav.map((n) => (
+          <li>
+            <a
+              href={n.href}
+              class:list={[
+                'border-b py-1 transition-colors duration-300',
+                isActive(n.href) ? 'border-gold text-ink' : 'border-transparent text-muted hover:text-ink',
+              ]}
+              aria-current={isActive(n.href) ? 'page' : undefined}
+            >
+              {n.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="flex items-center gap-1">
+      <a
+        href="/account"
+        class="grid size-11 place-items-center rounded-full hover:bg-surface"
+        aria-label="Your account"
+      >
+        <Icon name="user" />
+      </a>
+      <a
+        href="/cart"
+        class="relative grid size-11 place-items-center rounded-full hover:bg-surface"
+        aria-label="Cart"
+      >
+        <Icon name="bag" />
+        <span
+          data-cart-count
+          class="absolute top-1.5 right-1 hidden min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] leading-4 text-surface"
+        ></span>
+      </a>
+
+      <details class="group relative lg:hidden">
+        <summary
+          class="grid size-11 cursor-pointer list-none place-items-center rounded-full hover:bg-surface [&::-webkit-details-marker]:hidden"
+          aria-label="Menu"
+        >
+          <Icon name="menu" class="group-open:hidden" />
+          <Icon name="close" class="hidden group-open:block" />
+        </summary>
+        <nav
+          aria-label="Mobile"
+          class="fixed inset-x-0 top-16 border-b border-hairline bg-ivory px-5 pt-4 pb-8 shadow-[0_12px_24px_-16px_rgb(0_0_0/0.2)]"
+        >
+          <ul class="flex flex-col">
+            {nav.map((n) => (
+              <li>
+                <a
+                  href={n.href}
+                  class="block border-b border-hairline py-4 font-heading text-2xl"
+                  aria-current={isActive(n.href) ? 'page' : undefined}
+                >
+                  {n.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>

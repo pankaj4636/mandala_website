@@ -1,0 +1,20 @@
+---
+/** Public page layout: base SEO layout + header, footer and floating WhatsApp button. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import SiteHeader from '@/components/SiteHeader.astro';
+import SiteFooter from '@/components/SiteFooter.astro';
+import { getSettings } from '@/lib/catalogue';
+
+type Props = Parameters<typeof BaseLayout>[0];
+const settings = await getSettings();
+---
+
+<BaseLayout {...Astro.props}>
+  <slot name="head" slot="head" />
+  <slot name="head-preload" slot="head-preload" />
+  <slot name="before" slot="before" />
+  <SiteHeader slot="header" />
+  <slot />
+  <SiteFooter slot="footer" settings={settings} />
+  <slot name="after" slot="after" />
+</BaseLayout>

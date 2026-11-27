@@ -1,0 +1,147 @@
+---
+/** /about — Herstory: her story, portrait, studio, process video, tools and meaning (FR-AB-01, FR-AB-02). */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import LazyVideo from '@/components/LazyVideo.astro';
+import { herstory } from '@/content/herstory';
+import { SITE } from '@/lib/site';
+import { breadcrumbLd, personLd } from '@/lib/seo';
+
+const site = Astro.site ?? new URL('https://example.com');
+const url = (p: string) => new URL(p, site).toString();
+const studio = ['lotus-of-stillness', 'sun-within', 'saffron-wheel'];
+---
+
+<SiteLayout
+  title="Herstory"
+  description={`Meet ${SITE.artistName}, the mandala artist behind every hand-drawn piece — her story, her studio, her tools and what mandalas mean to her.`}
+  jsonLd={[
+    personLd({ name: SITE.artistName, url: url('/about') }),
+    breadcrumbLd([
+      { name: 'Home', url: url('/') },
+      { name: 'Herstory', url: url('/about') },
+    ]),
+  ]}
+>
+  <article>
+    <header class="container-page grid gap-10 pt-10 pb-16 lg:grid-cols-[1fr_1fr] lg:items-end lg:gap-20 lg:pt-16">
+      <div>
+        <p class="eyebrow">Herstory</p>
+        <h1 class="mt-4 text-5xl leading-[1.05] sm:text-6xl">{herstory.heading}</h1>
+        <p class="mt-6 max-w-lg text-lg text-ink/80">{herstory.intro}</p>
+      </div>
+      {SITE.artistPortrait ? (
+        <ArtworkImage
+          image={{
+            publicId: SITE.artistPortrait,
+            alt: `Portrait of ${SITE.artistName}`,
+            kind: 'lifestyle',
+            width: 1200,
+            height: 1500,
+          }}
+          sizes="(min-width: 1024px) 45vw, 100vw"
+          aspect={4 / 5}
+          priority
+          class="w-full"
+        />
+      ) : (
+        <div
+          class="grid aspect-[4/5] place-items-center rounded-image bg-surface text-muted"
+          role="img"
+          aria-label="Artist portrait to be added"
+        >
+          Portrait coming soon
+        </div>
+      )}
+    </header>
+
+    <section class="container-page max-w-[var(--container-prose)] py-12" aria-label="Her story">
+      <div class="flex flex-col gap-6 text-lg leading-relaxed text-ink/85">
+        {herstory.story.map((p) => (
+          <p>{p}</p>
+        ))}
+      </div>
+    </section>
+
+    <section class="bg-surface py-16" aria-labelledby="studio-title">
+      <div class="container-page">
+        <h2 id="studio-title" class="text-4xl">
+          In the studio
+        </h2>
+        <div class="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {studio.map((slug, i) => (
+            <img
+              src={`/placeholders/${slug}.svg`}
+              alt="Studio photo to be added — placeholder mandala"
+              width="1600"
+              height="1600"
+              loading="lazy"
+              class:list={['w-full rounded-image', i === 0 && 'col-span-2 row-span-2']}
+            />
+          ))}
+          {SITE.processVideo && (
+            <LazyVideo
+              src={SITE.processVideo.src}
+              poster={SITE.processVideo.poster}
+              label="Time-lapse of a mandala being drawn"
+              width={720}
+              height={720}
+              class="w-full rounded-image object-cover"
+            />
+          )}
+        </div>
+      </div>
+    </section>
+
+    <section class="container-page grid gap-12 py-20 lg:grid-cols-2 lg:gap-20" aria-label="Tools and meaning">
+      <div>
+        <h2 class="text-4xl">Tools and method</h2>
+        <dl class="mt-8 divide-y divide-hairline border-y border-hairline">
+          {herstory.tools.map((t) => (
+            <div class="grid gap-1 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
+              <dt class="eyebrow pt-1">{t.name}</dt>
+              <dd class="text-ink/85">{t.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <h2 class="text-4xl">What mandalas mean to her</h2>
+        <div class="mt-8 flex flex-col gap-5 text-lg leading-relaxed text-ink/85">
+          {herstory.meaning.map((p) => (
+            <p>{p}</p>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    {herstory.press.length > 0 && (
+      <section class="container-page pb-16" aria-labelledby="press-title">
+        <h2 id="press-title" class="text-3xl">
+          Press and exhibitions
+        </h2>
+        <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+          {herstory.press.map((p) => (
+            <li class="border-t border-hairline pt-4">
+              <p class="font-medium">{p.url ? <a href={p.url}>{p.name}</a> : p.name}</p>
+              <p class="text-muted">{p.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="container-page pb-8 text-center">
+      <hr class="gold-rule mx-auto" />
+      <p class="mx-auto mt-8 max-w-lg font-heading text-3xl">Have a story you’d like drawn?</p>
+      <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        <a href="/commission" class="btn btn-primary">
+          Commission a mandala
+        </a>
+        <a href="/collection" class="btn btn-ghost">
+          See the collection
+        </a>
+      </div>
+    </section>
+  </article>
+</SiteLayout>

@@ -1,7 +1,7 @@
 /** Resend sender (REST, Workers-safe). A failed send throws; callers decide whether that matters. */
 import type { Email } from './order-emails';
 
-export type SendEmail = (e: Email) => Promise<void>;
+export type SendEmail = (e: Email & { replyTo?: string }) => Promise<void>;
 
 export function createResendSender(
   apiKey: string,
@@ -16,7 +16,7 @@ export function createResendSender(
       body: JSON.stringify({
         from,
         to: [e.to],
-        reply_to: replyTo,
+        reply_to: e.replyTo ?? replyTo,
         subject: e.subject,
         html: e.html,
         text: e.text,

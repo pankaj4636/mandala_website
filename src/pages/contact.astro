@@ -1,0 +1,148 @@
+---
+/** /contact: WhatsApp first, email, reply time, contact form with Turnstile, and FAQ (FR-CT-01..04). */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import { PUBLIC_TURNSTILE_SITE_KEY } from 'astro:env/client';
+import { faqs } from '@/content/faq';
+import { getSettings } from '@/lib/catalogue';
+import { breadcrumbLd, faqLd } from '@/lib/seo';
+import { SITE } from '@/lib/site';
+import { waLink, waMessage } from '@/lib/whatsapp';
+
+const settings = await getSettings();
+const site = Astro.site ?? new URL('https://example.com');
+const wa = waLink(settings.contact.whatsapp, waMessage({ page: 'general' }));
+const field = 'w-full rounded-image border border-hairline bg-canvas px-3 py-3 text-base';
+---
+
+<SiteLayout
+  title="Contact"
+  description={`Message ${SITE.name} on WhatsApp or email. We reply within ${settings.contact.reply_hours} hours. Shipping, framing, care, returns and commissions answered.`}
+  jsonLd={[
+    faqLd(faqs),
+    breadcrumbLd([
+      { name: 'Home', url: new URL('/', site).toString() },
+      { name: 'Contact', url: new URL('/contact', site).toString() },
+    ]),
+  ]}
+>
+  <div class="container-page grid gap-14 py-12 lg:grid-cols-[1fr_1fr] lg:gap-20 lg:py-16">
+    <section>
+      <p class="eyebrow">Contact</p>
+      <h1 class="mt-3 text-4xl sm:text-5xl">Say hello</h1>
+      <p class="mt-4 text-lg text-ink/80">
+        The fastest way is WhatsApp. We reply within {settings.contact.reply_hours} hours.
+      </p>
+      <p class="mt-6">
+        <a class="btn btn-primary" href={wa} rel="noopener">
+          Message on WhatsApp
+        </a>
+      </p>
+      <p class="mt-4">
+        Or email{' '}
+        <a class="underline underline-offset-4" href={`mailto:${settings.contact.email}`}>
+          {settings.contact.email}
+        </a>
+      </p>
+
+      <form id="contact-form" class="mt-10 grid gap-4" novalidate>
+        <h2 class="text-2xl">Send a message</h2>
+        <label class="grid gap-1 text-sm">
+          Your name
+          <input class={field} name="name" autocomplete="name" required maxlength="100" />
+        </label>
+        <label class="grid gap-1 text-sm">
+          Email
+          <input
+            class={field}
+            type="email"
+            name="email"
+            autocomplete="email"
+            inputmode="email"
+            required
+            maxlength="254"
+          />
+        </label>
+        <label class="grid gap-1 text-sm">
+          Phone (optional)
+          <input class={field} type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" />
+        </label>
+        <label class="grid gap-1 text-sm">
+          Message
+          <textarea class={field} name="message" rows="5" required minlength="10" maxlength="2000"></textarea>
+        </label>
+        <input
+          type="text"
+          name="website"
+          tabindex="-1"
+          autocomplete="off"
+          aria-hidden="true"
+          class="absolute -left-[9999px] h-0 w-0 opacity-0"
+        />
+        {PUBLIC_TURNSTILE_SITE_KEY && (
+          <div class="cf-turnstile" data-sitekey={PUBLIC_TURNSTILE_SITE_KEY}></div>
+        )}
+        <button type="submit" class="btn btn-primary justify-self-start">
+          Send message
+        </button>
+        <p id="contact-msg" class="min-h-6 text-sm" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="faq-h">
+      <h2 id="faq-h" class="text-3xl">
+        Questions people ask
+      </h2>
+      <div class="mt-6 divide-y divide-hairline border-y border-hairline">
+        {faqs.map((f) => (
+          <details class="group py-4">
+            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-lg">
+              {f.q}
+              <span aria-hidden="true" class="text-gold transition-transform group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-ink/80">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </div>
+</SiteLayout>
+
+{PUBLIC_TURNSTILE_SITE_KEY && (
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+)}
+
+<script>
+  const form = document.getElementById('contact-form') as HTMLFormElement | null;
+  const msg = document.getElementById('contact-msg');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    const data = new FormData(form);
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]');
+    if (button) button.disabled = true;
+    if (msg) msg.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.get('name'),
+          email: data.get('email'),
+          phone: data.get('phone'),
+          message: data.get('message'),
+          website: data.get('website'),
+          turnstileToken: data.get('cf-turnstile-response'),
+        }),
+      });
+      const body = (await res.json()) as { message?: string; error?: string };
+      if (msg) msg.textContent = body.message ?? body.error ?? 'Something went wrong.';
+      if (res.ok) form.reset();
+    } catch {
+      if (msg) msg.textContent = 'Network problem. Please try again, or message us on WhatsApp.';
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+</script>

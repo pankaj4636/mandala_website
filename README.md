@@ -65,7 +65,8 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
       Cloudinary, signed tokens)
 - [x] **Week 2 — Brand experience:** SEO layout, header/footer, WhatsApp button, mandala loader,
       homepage (hero, detail reveal, featured works, artist, commission teaser, trust strip), Herstory
-- [ ] Week 3 — Catalogue: collection + filters, artwork pages, zoom, wall preview, sitemap
+- [x] **Week 3 — Catalogue:** collection, originals and prints with URL filters, artwork pages with zoom,
+      related works, sitemap and robots. (Wall preview still to do.)
 - [ ] Week 4 — Commerce: cart, reservations, Razorpay checkout + webhooks, order emails, PDFs
 - [ ] Week 5 — Offers UI and customer accounts
 - [ ] Week 6 — Email automation

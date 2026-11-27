@@ -2,7 +2,12 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist/client",
-      "url": ["http://localhost/", "http://localhost/about"],
+      "url": [
+        "http://localhost/",
+        "http://localhost/about",
+        "http://localhost/collection",
+        "http://localhost/collection/lotus-of-stillness"
+      ],
       "numberOfRuns": 3,
       "settings": {
         "formFactor": "mobile",

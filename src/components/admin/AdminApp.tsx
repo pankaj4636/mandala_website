@@ -9,6 +9,7 @@ import type { TabProps } from './types';
 
 const TABS = {
   orders: { label: 'Orders', View: lazy(() => import('./OrdersTab')) },
+  commissions: { label: 'Commissions', View: lazy(() => import('./CommissionsTab')) },
 } satisfies Record<string, { label: string; View: (p: TabProps) => preact.JSX.Element }>;
 type TabKey = keyof typeof TABS;
 

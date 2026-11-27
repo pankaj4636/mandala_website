@@ -1,0 +1,94 @@
+---
+/**
+ * Base layout for every page: SEO head (FR-SE-01/02), fonts, skip link, header/footer slots.
+ * Zero JavaScript unless a page adds an island (SRS §2.4 "lightweight first").
+ */
+import '@/styles/global.css';
+import FontPreloads from '@/components/FontPreloads.astro';
+import { SITE } from '@/lib/site';
+import { canonicalUrl, metaDescription, organizationLd, pageTitle, serialiseLd } from '@/lib/seo';
+import { PUBLIC_CONTACT_EMAIL } from 'astro:env/client';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** absolute or root-relative Open Graph image */
+  image?: string;
+  imageAlt?: string;
+  noindex?: boolean;
+  ogType?: 'website' | 'product' | 'article';
+  jsonLd?: Record<string, unknown>[];
+  /** extra classes for <body> */
+  bodyClass?: string;
+}
+
+const {
+  title,
+  description = SITE.description,
+  image = SITE.ogImage,
+  imageAlt = SITE.name,
+  noindex = false,
+  ogType = 'website',
+  jsonLd = [],
+  bodyClass = '',
+} = Astro.props;
+
+const site = Astro.site ?? new URL('https://example.com');
+const fullTitle = pageTitle(title, SITE.name);
+const desc = metaDescription(description);
+const canonical = canonicalUrl(Astro.url.pathname, site);
+const ogImage = new URL(image, site).toString();
+const ld = [
+  organizationLd({
+    name: SITE.name,
+    url: site.toString(),
+    logo: new URL('/favicon.svg', site).toString(),
+    email: PUBLIC_CONTACT_EMAIL,
+    ...(SITE.instagram ? { sameAs: [SITE.instagram] } : {}),
+  }),
+  ...jsonLd,
+];
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="theme-color" content="#faf7f2" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <FontPreloads />
+    <slot name="head-preload" />
+
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:locale" content={SITE.locale} />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    {ld.map((d) => (
+      <script type="application/ld+json" set:html={serialiseLd(d)} />
+    ))}
+    <slot name="head" />
+  </head>
+  <body class:list={['min-h-dvh bg-ivory text-ink antialiased', bodyClass]}>
+    <a href="#main" class="sr-only-focusable btn btn-primary fixed top-3 left-3 z-50">
+      Skip to content
+    </a>
+    <slot name="before" />
+    <slot name="header" />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <slot name="footer" />
+    <slot name="after" />
+  </body>
+</html>

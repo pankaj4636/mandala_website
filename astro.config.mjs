@@ -18,6 +18,8 @@ export default defineConfig({
   adapter: cloudflare({
     // Artwork images come from Cloudinary (f_auto,q_auto), so Astro does no image work.
     imageService: 'passthrough',
+    // Prerender static pages in Node: they only fetch from Supabase at build time.
+    prerenderEnvironment: 'node',
   }),
 
   env: {

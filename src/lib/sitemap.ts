@@ -24,7 +24,18 @@ export function buildSitemapXml(entries: readonly SitemapEntry[]): string {
 }
 
 /** Routes that must never be crawled: admin, cart and checkout, accounts, order and email links. */
-export const PRIVATE_PATHS = ['/admin', '/cart', '/checkout', '/account', '/order', '/email'] as const;
+export const PRIVATE_PATHS = [
+  '/admin',
+  '/api',
+  '/cart',
+  '/checkout',
+  '/account',
+  '/order',
+  '/pay',
+  '/unsubscribe',
+  '/preferences',
+  '/email',
+] as const;
 
 export function buildRobotsTxt(site: string): string {
   const base = site.replace(/\/+$/, '');

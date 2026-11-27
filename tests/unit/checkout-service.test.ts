@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Offer } from '@/lib/offers';
 import {
   normaliseItems,
+  quoteCheckout,
   startCheckout,
   type CheckoutRepo,
   type PaymentGateway,
@@ -40,6 +42,8 @@ function setup(records: VariantRecord[], over: Partial<CheckoutRepo> = {}, gw?: 
       shipping: { rates_paise: { S: 15000, M: 25000, L: 40000 }, free_threshold_paise: 500000 },
       isFirstOrder: true,
     })),
+    findOfferByCode: vi.fn(async () => null),
+    reserveOfferUse: vi.fn(async () => null),
     createOrder: vi.fn(async () => ({ id: 'o1', number: 'MA-2026-0001', accessToken: 'tok' })),
     reserve: vi.fn(async () => true),
     releaseOrder: vi.fn(async () => undefined),
@@ -151,5 +155,83 @@ describe('startCheckout', () => {
       ok: false,
       status: 400,
     });
+  });
+});
+
+const code10: Offer = {
+  id: 'off1',
+  name: 'Welcome 10%',
+  code: 'WELCOME10',
+  kind: 'percent',
+  value: 10,
+  buyN: null,
+  maxDiscountPaise: null,
+  minOrderPaise: 0,
+  scope: 'all',
+  scopeIds: [],
+  includeOriginals: false,
+  firstOrderOnly: false,
+  membersOnly: false,
+  customerId: null,
+  startsAt: null,
+  endsAt: null,
+  active: true,
+};
+
+describe('discount codes', () => {
+  it('applies a valid code on the server and reserves its use', async () => {
+    const { ctx, repo, gateway } = setup([v()], { findOfferByCode: vi.fn(async () => code10) });
+    const r = await startCheckout(
+      { customer, items: [{ variantId: 'p1', qty: 2 }], code: ' welcome10 ' },
+      ctx,
+    );
+    expect(repo.findOfferByCode).toHaveBeenCalledWith('WELCOME10');
+    expect(r).toMatchObject({ ok: true, totalPaise: 360000 - 36000 + 15000 });
+    expect(repo.reserveOfferUse).toHaveBeenCalledWith('off1', 'o1', 'a@b.in', null);
+    expect(gateway.createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 339000 }));
+  });
+  it('stops and releases the order if the offer cannot be reserved (usage limit hit)', async () => {
+    const { ctx, repo, gateway } = setup([v()], {
+      findOfferByCode: vi.fn(async () => code10),
+      reserveOfferUse: vi.fn(async () => 'used_up'),
+    });
+    const r = await startCheckout({ customer, items: [{ variantId: 'p1', qty: 1 }], code: 'WELCOME10' }, ctx);
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    expect(repo.releaseOrder).toHaveBeenCalledWith('o1', 'offer_rejected');
+    expect(gateway.createOrder).not.toHaveBeenCalled();
+  });
+  it('ignores junk codes and does not reserve an offer when none applies', async () => {
+    const { ctx, repo } = setup([v()]);
+    await startCheckout({ customer, items: [{ variantId: 'p1', qty: 1 }], code: 'x' }, ctx);
+    expect(repo.findOfferByCode).not.toHaveBeenCalled();
+    expect(repo.reserveOfferUse).not.toHaveBeenCalled();
+  });
+});
+
+describe('quoteCheckout', () => {
+  it('previews totals with a code and creates nothing', async () => {
+    const { ctx, repo } = setup([v()], { findOfferByCode: vi.fn(async () => code10) });
+    const q = await quoteCheckout({ items: [{ variantId: 'p1', qty: 2 }], code: 'WELCOME10' }, ctx);
+    expect(q).toMatchObject({
+      ok: true,
+      subtotalPaise: 360000,
+      discountPaise: 36000,
+      totalPaise: 339000,
+      offerName: 'Welcome 10%',
+      codeMessage: null,
+    });
+    expect(repo.createOrder).not.toHaveBeenCalled();
+  });
+  it('explains an unknown code but still returns the undiscounted total', async () => {
+    const { ctx } = setup([v()]);
+    const q = await quoteCheckout({ items: [{ variantId: 'p1', qty: 1 }], code: 'NOPE1234' }, ctx);
+    expect(q).toMatchObject({ ok: true, discountPaise: 0, totalPaise: 195000 });
+    expect(q.ok && q.codeMessage).toEqual(expect.any(String));
+  });
+  it('reports stock and cart problems', async () => {
+    expect(await quoteCheckout({ items: [] }, setup([v()]).ctx)).toMatchObject({ ok: false, status: 400 });
+    expect(
+      await quoteCheckout({ items: [{ variantId: 'p1', qty: 9 }] }, setup([v({ stock: 2 })]).ctx),
+    ).toMatchObject({ ok: false, status: 409 });
   });
 });

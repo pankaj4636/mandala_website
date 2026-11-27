@@ -39,10 +39,22 @@ export interface CheckoutRepo {
   loadPricingContext(
     customerId: string | null,
   ): Promise<{ automaticOffers: Offer[]; shipping: ShippingSettings; isFirstOrder: boolean }>;
+  /** the offer behind a typed discount code, or null if there is none */
+  findOfferByCode(code: string): Promise<Offer | null>;
   createOrder(o: NewOrder): Promise<{ id: string; number: string; accessToken: string }>;
+  /** counts the offer against its limits (reserve_offer_use); null on success, else a reject reason */
+  reserveOfferUse(
+    offerId: string,
+    orderId: string,
+    email: string,
+    customerId: string | null,
+  ): Promise<string | null>;
   /** atomic hold on a one-of-one piece (reserve_variant); false if someone else holds it */
   reserve(variantId: string, orderId: string): Promise<boolean>;
-  releaseOrder(orderId: string, reason: 'reservation_failed' | 'gateway_failed'): Promise<void>;
+  releaseOrder(
+    orderId: string,
+    reason: 'reservation_failed' | 'gateway_failed' | 'offer_rejected',
+  ): Promise<void>;
   attachRazorpayOrder(orderId: string, razorpayOrderId: string): Promise<void>;
 }
 
@@ -53,7 +65,27 @@ export interface PaymentGateway {
 export interface CheckoutRequest {
   customer: Partial<CheckoutInput>;
   items: { variantId: string; qty: number }[];
+  /** optional discount code typed by the customer */
+  code?: string;
 }
+
+export interface QuoteRequest {
+  items: { variantId: string; qty: number }[];
+  code?: string;
+}
+
+export type QuoteResult =
+  | {
+      ok: true;
+      subtotalPaise: Paise;
+      discountPaise: Paise;
+      shippingPaise: Paise;
+      totalPaise: Paise;
+      offerName: string | null;
+      codeMessage: string | null;
+      awayFromFreeShippingPaise: Paise | null;
+    }
+  | { ok: false; status: 400 | 409; error: string };
 
 export type CheckoutResult =
   | {
@@ -86,6 +118,93 @@ export function normaliseItems(items: unknown): { variantId: string; qty: number
   return [...merged].map(([variantId, qty]) => ({ variantId, qty: Math.min(qty, MAX_QTY) }));
 }
 
+const cleanCode = (c: unknown): string | null => {
+  if (typeof c !== 'string') return null;
+  const t = c.trim().toUpperCase();
+  return t.length >= 4 && t.length <= 40 ? t : null;
+};
+
+interface Priced {
+  lines: PricedLine[];
+  byId: Map<string, VariantRecord>;
+  totals: CartTotals;
+}
+
+/** Shared by quote and checkout: loads variants, checks stock, and prices with the server's data. */
+async function priceRequest(
+  rawItems: unknown,
+  rawCode: unknown,
+  ctx: { repo: CheckoutRepo; customerId: string | null; now: Date },
+): Promise<{ ok: true; priced: Priced } | { ok: false; status: 400 | 409; error: string }> {
+  const items = normaliseItems(rawItems);
+  if (!items)
+    return {
+      ok: false,
+      status: 400,
+      error: 'Your cart looks empty or invalid. Please review it and try again.',
+    };
+
+  const records = await ctx.repo.loadVariants(items.map((i) => i.variantId));
+  const byId = new Map(records.map((r) => [r.variantId, r]));
+  const lines: PricedLine[] = [];
+  for (const it of items) {
+    const rec = byId.get(it.variantId);
+    if (!rec || !rec.purchasable)
+      return {
+        ok: false,
+        status: 409,
+        error: `“${rec?.title ?? 'An item'}” is no longer available. Please remove it from your cart.`,
+      };
+    if (rec.isOriginal && it.qty !== 1)
+      return { ok: false, status: 400, error: 'An original can only be bought once.' };
+    if (rec.stock < it.qty) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          rec.stock === 0
+            ? `“${rec.title}” (${rec.label}) just sold out.`
+            : `Only ${rec.stock} of “${rec.title}” (${rec.label}) left.`,
+      };
+    }
+    lines.push({ ...rec, qty: it.qty });
+  }
+
+  const code = cleanCode(rawCode);
+  const entered = code ? { code, offer: await ctx.repo.findOfferByCode(code) } : null;
+  const pc = await ctx.repo.loadPricingContext(ctx.customerId);
+  const totals = priceCart({
+    lines,
+    automaticOffers: pc.automaticOffers,
+    enteredCode: entered,
+    shipping: pc.shipping,
+    now: ctx.now,
+    customerId: ctx.customerId,
+    isFirstOrder: pc.isFirstOrder,
+  });
+  return { ok: true, priced: { lines, byId, totals } };
+}
+
+/** Price preview for the cart and checkout: creates nothing, holds nothing (FR-OF-03, FR-OF-08). */
+export async function quoteCheckout(
+  req: QuoteRequest,
+  ctx: { repo: CheckoutRepo; customerId: string | null; now: Date },
+): Promise<QuoteResult> {
+  const r = await priceRequest(req.items, req.code, ctx);
+  if (!r.ok) return r;
+  const t = r.priced.totals;
+  return {
+    ok: true,
+    subtotalPaise: t.subtotalPaise,
+    discountPaise: t.discountPaise,
+    shippingPaise: t.shippingPaise,
+    totalPaise: t.totalPaise,
+    offerName: t.appliedOffer?.name ?? null,
+    codeMessage: t.codeMessage,
+    awayFromFreeShippingPaise: t.awayFromFreeShippingPaise,
+  };
+}
+
 export async function startCheckout(
   req: CheckoutRequest,
   ctx: { repo: CheckoutRepo; gateway: PaymentGateway; customerId: string | null; now: Date },
@@ -94,41 +213,9 @@ export async function startCheckout(
   const fieldErrors = validateCheckout(customer);
   if (!isValid(fieldErrors)) return fail(400, 'Please check the highlighted details.', fieldErrors);
 
-  const items = normaliseItems(req.items);
-  if (!items) return fail(400, 'Your cart looks empty or invalid. Please review it and try again.');
-
-  const records = await ctx.repo.loadVariants(items.map((i) => i.variantId));
-  const byId = new Map(records.map((r) => [r.variantId, r]));
-  const lines: PricedLine[] = [];
-  for (const it of items) {
-    const rec = byId.get(it.variantId);
-    if (!rec || !rec.purchasable)
-      return fail(
-        409,
-        `“${rec?.title ?? 'An item'}” is no longer available. Please remove it from your cart.`,
-      );
-    if (rec.isOriginal && it.qty !== 1) return fail(400, 'An original can only be bought once.');
-    if (rec.stock < it.qty) {
-      return fail(
-        409,
-        rec.stock === 0
-          ? `“${rec.title}” (${rec.label}) just sold out.`
-          : `Only ${rec.stock} of “${rec.title}” (${rec.label}) left.`,
-      );
-    }
-    lines.push({ ...rec, qty: it.qty });
-  }
-
-  const pc = await ctx.repo.loadPricingContext(ctx.customerId);
-  const totals = priceCart({
-    lines,
-    automaticOffers: pc.automaticOffers,
-    enteredCode: null,
-    shipping: pc.shipping,
-    now: ctx.now,
-    customerId: ctx.customerId,
-    isFirstOrder: pc.isFirstOrder,
-  });
+  const r = await priceRequest(req.items, req.code, ctx);
+  if (!r.ok) return fail(r.status, r.error);
+  const { lines, byId, totals } = r.priced;
 
   const order = await ctx.repo.createOrder({
     customer,
@@ -140,6 +227,22 @@ export async function startCheckout(
       discountPaise: totals.lineDiscounts.get(l.variantId) ?? 0,
     })),
   });
+
+  if (totals.appliedOffer) {
+    const reason = await ctx.repo.reserveOfferUse(
+      totals.appliedOffer.id,
+      order.id,
+      customer.email,
+      ctx.customerId,
+    );
+    if (reason) {
+      await ctx.repo.releaseOrder(order.id, 'offer_rejected');
+      return fail(
+        409,
+        'That offer is no longer available, so your total has changed. Please review your order and try again.',
+      );
+    }
+  }
 
   for (const l of lines.filter((x) => x.isOriginal)) {
     if (!(await ctx.repo.reserve(l.variantId, order.id))) {

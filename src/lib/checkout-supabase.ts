@@ -129,6 +129,23 @@ export function createCheckoutRepo(db: SupabaseClient): CheckoutRepo {
       };
     },
 
+    async findOfferByCode(code) {
+      const { data, error } = await db.from('offers').select('*').eq('code', code).maybeSingle();
+      if (error) throw new Error(`find offer: ${error.message}`);
+      return data ? toOffer(data as unknown as OfferRow) : null;
+    },
+
+    async reserveOfferUse(offerId, orderId, email, customerId) {
+      const { data, error } = await db.rpc('reserve_offer_use', {
+        p_offer_id: offerId,
+        p_order_id: orderId,
+        p_email: email,
+        p_customer_id: customerId,
+      });
+      if (error) throw new Error(`reserve offer: ${error.message}`);
+      return typeof data === 'string' ? data : null;
+    },
+
     async createOrder(o) {
       const order = must(
         await db

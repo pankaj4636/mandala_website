@@ -10,6 +10,7 @@ import ArtworkCard from '@/components/ArtworkCard.astro';
 import Icon from '@/components/icons/Icon.astro';
 import NotifyForm from '@/components/NotifyForm.astro';
 import WishlistButton from '@/components/WishlistButton.astro';
+import WallPreview from '@/components/collection/WallPreview';
 import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
 import { getArtwork, getArtworks, getPublicOffers, getSettings } from '@/lib/catalogue';
 import { badgeFor } from '@/lib/offer-badge';
@@ -45,6 +46,11 @@ const thumb = main
   ? main.publicId.startsWith('/')
     ? main.publicId
     : imageUrl(cloud, main.publicId, { width: 240 })
+  : null;
+const thumbForWall = main
+  ? main.publicId.startsWith('/')
+    ? main.publicId
+    : imageUrl(cloud, main.publicId, { width: 900 })
   : null;
 const ogImage =
   main && !main.publicId.startsWith('/')
@@ -300,6 +306,23 @@ const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} —
             class="prose-story mt-5 flex max-w-prose flex-col gap-4 text-lg leading-relaxed text-ink/85"
             set:html={a.storyHtml}
           />
+        </section>
+      )}
+      {a.widthCm && a.heightCm && main && (
+        <section aria-labelledby="wall-title">
+          <h2 id="wall-title" class="text-3xl">
+            On your wall
+          </h2>
+          <div class="mt-5">
+            <WallPreview
+              client:visible
+              src={thumbForWall ?? ''}
+              alt={main.alt}
+              widthCm={a.widthCm}
+              heightCm={a.heightCm}
+              framed={a.framed}
+            />
+          </div>
         </section>
       )}
       <section aria-labelledby="specs-title">

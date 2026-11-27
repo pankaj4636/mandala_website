@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mandala-art",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Static assets and the server entry are wired up by @astrojs/cloudflare at build time
+  // (it writes dist/client/wrangler.json and points `wrangler deploy` at it).
+  "observability": {
+    "enabled": true,
+  },
+  // Cron triggers (SRS §6.1): reservation cleanup every 5 min, nightly Razorpay reconciliation.
+  // Enabled in the commerce phase once the handlers exist.
+  // "triggers": { "crons": ["*/5 * * * *", "30 20 * * *"] },
+}

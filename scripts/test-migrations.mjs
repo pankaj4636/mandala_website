@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Applies every migration in supabase/migrations (then seed.sql) to an in-memory
+ * Applies every migration in supabase/migrations, runs behavioural checks, then seed.sql, to an in-memory
  * Postgres (PGlite) with minimal Supabase stubs: anon/authenticated/service_role roles,
  * auth.users, auth.uid() and auth.jwt(). Catches SQL errors without Docker.
  * Usage: node scripts/test-migrations.mjs [--no-seed]
@@ -51,6 +51,12 @@ for (const f of files) {
   }
 }
 
+// Behavioural checks (RLS etc.) run on the empty schema, before the seed.
+if (existsSync('scripts/test-migrations.checks.mjs')) {
+  const { default: checks } = await import('./test-migrations.checks.mjs');
+  await checks(db);
+}
+
 if (!process.argv.includes('--no-seed') && existsSync('supabase/seed.sql')) {
   try {
     await db.exec(readFileSync('supabase/seed.sql', 'utf8'));
@@ -66,9 +72,4 @@ const { rows } = await db.query(
 );
 console.log(`public tables: ${rows[0].n}`);
 
-// Optional extra assertions (RLS behaviour etc.) live next to this file.
-if (existsSync('scripts/test-migrations.checks.mjs')) {
-  const { default: checks } = await import('./test-migrations.checks.mjs');
-  await checks(db);
-}
 await db.close();

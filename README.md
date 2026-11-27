@@ -67,7 +67,9 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
       homepage (hero, detail reveal, featured works, artist, commission teaser, trust strip), Herstory
 - [x] **Week 3 — Catalogue:** collection, originals and prints with URL filters, artwork pages with zoom,
       related works, sitemap and robots. (Wall preview still to do.)
-- [ ] Week 4 — Commerce: cart, reservations, Razorpay checkout + webhooks, order emails, PDFs
+- [x] **Week 4 — Commerce (built, not yet tested live):** cart, checkout, server re-pricing, stock holds, Razorpay
+      order + webhook, order emails, PDF invoice and certificate, stale-order clean-up. Needs Supabase, Razorpay
+      and Resend keys to test end to end.
 - [ ] Week 5 — Offers UI and customer accounts
 - [ ] Week 6 — Email automation
 - [ ] Week 7 — Admin panel, commissions page + sketch pad, contact, policies

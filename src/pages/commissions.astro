@@ -1,0 +1,76 @@
+---
+/** /commissions: how it works, the symmetry sketch pad and the request form (FR-CM-01..04). */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import CommissionForm from '@/components/commission/CommissionForm';
+import { PUBLIC_TURNSTILE_SITE_KEY } from 'astro:env/client';
+import { breadcrumbLd } from '@/lib/seo';
+import { SITE } from '@/lib/site';
+
+const site = Astro.site ?? new URL('https://example.com');
+const steps = [
+  {
+    n: '1',
+    t: 'Share your intention',
+    d: 'Tell us what the piece is for and what it should hold: a name, a date, a feeling.',
+  },
+  {
+    n: '2',
+    t: 'Choose size and colours',
+    d: 'Pick a size and the colours you love. We suggest what will look best on your wall.',
+  },
+  {
+    n: '3',
+    t: 'Approve the sketch',
+    d: 'You see a sketch first. The final drawing begins only when you are happy with it.',
+  },
+  {
+    n: '4',
+    t: 'Receive framed art',
+    d: 'Your finished mandala is signed, framed, packed safely and shipped to you.',
+  },
+];
+const artwork = Astro.url.searchParams.get('artwork') ?? undefined;
+---
+
+<SiteLayout
+  title="Commission a mandala"
+  description={`Commission a custom hand-drawn mandala from ${SITE.name}: share your intention, approve a sketch and receive a framed piece made just for you.`}
+  jsonLd={[
+    breadcrumbLd([
+      { name: 'Home', url: new URL('/', site).toString() },
+      { name: 'Commissions', url: new URL('/commissions', site).toString() },
+    ]),
+  ]}
+>
+  <div class="container-page py-12 lg:py-16">
+    <p class="eyebrow">Commissions</p>
+    <h1 class="mt-3 text-4xl sm:text-5xl">A mandala made for you</h1>
+    <p class="mt-4 max-w-2xl text-lg text-ink/80">
+      Names, dates, colours that mean something. Each commission is drawn by hand, start to finish.
+    </p>
+
+    <ol class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {steps.map((s) => (
+        <li class="rounded-image border border-hairline bg-surface p-5">
+          <span class="font-display text-3xl text-gold" aria-hidden="true">
+            {s.n}
+          </span>
+          <h2 class="mt-2 text-xl">{s.t}</h2>
+          <p class="mt-1 text-ink/80">{s.d}</p>
+        </li>
+      ))}
+    </ol>
+
+    <section class="mt-14 max-w-2xl" aria-labelledby="req">
+      <h2 id="req" class="text-3xl">
+        Tell us about it
+      </h2>
+      <div class="mt-6">
+        <CommissionForm client:load turnstileKey={PUBLIC_TURNSTILE_SITE_KEY} referenceArtworkId={artwork} />
+      </div>
+    </section>
+  </div>
+</SiteLayout>
+{PUBLIC_TURNSTILE_SITE_KEY && (
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+)}

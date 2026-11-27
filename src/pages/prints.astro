@@ -1,0 +1,33 @@
+---
+/** /prints — reproductions in size variants (a filtered view of the collection, FR-CL-01). */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import CollectionBrowser from '@/components/collection/CollectionBrowser.astro';
+import { getArtworks } from '@/lib/catalogue';
+import { breadcrumbLd } from '@/lib/seo';
+
+const artworks = await getArtworks();
+const site = Astro.site ?? new URL('https://example.com');
+const url = (p: string) => new URL(p, site).toString();
+---
+
+<SiteLayout
+  title="Mandala art prints"
+  description="Museum-grade giclée prints of hand-drawn mandalas on cotton rag paper, in A4 and A3. Shipped flat across India."
+  jsonLd={[
+    breadcrumbLd([
+      { name: 'Home', url: url('/') },
+      { name: 'Prints', url: url('/prints') },
+    ]),
+  ]}
+>
+  <section class="container-page pt-10 pb-8 lg:pt-16">
+    <p class="eyebrow">Shop</p>
+    <h1 class="mt-3 text-5xl sm:text-6xl">Prints</h1>
+    <p class="mt-4 max-w-xl text-lg text-ink/80">
+      Made from the originals on cotton rag paper — the same lines, within reach.
+    </p>
+  </section>
+  <section class="container-page pb-8">
+    <CollectionBrowser artworks={artworks} preset={{ type: 'print' }} />
+  </section>
+</SiteLayout>

@@ -1,0 +1,217 @@
+---
+/**
+ * Filterable artwork grid (FR-CL-01, FR-CL-02, FR-CL-03). All cards are in the static HTML
+ * (so it works, and is indexable, without JavaScript); a small script filters and sorts them
+ * in place and keeps the state in the URL. Sold originals stay visible with a Sold tag.
+ */
+import ArtworkCard from '@/components/ArtworkCard.astro';
+import {
+  PRICE_BANDS,
+  PRICE_LABELS,
+  SIZES,
+  SIZE_LABELS,
+  SORTS,
+  SORT_LABELS,
+  applyFilters,
+  colourOptions,
+  toFilterItem,
+  type Filters,
+} from '@/lib/filters';
+import type { Artwork } from '@/lib/types';
+
+interface Props {
+  artworks: Artwork[];
+  /** fixed filters for this page, e.g. { type: 'original' } on /originals */
+  preset?: Partial<Pick<Filters, 'type'>>;
+}
+const { artworks, preset = {} } = Astro.props;
+
+const all = artworks.map((a) => ({ a, item: toFilterItem(a) }));
+const baseIds = new Set(
+  applyFilters(
+    all.map((x) => x.item),
+    { sort: 'newest', ...preset },
+  ),
+);
+const shown = all.filter((x) => baseIds.has(x.item.id));
+const colours = colourOptions(shown.map((x) => x.item));
+const select = 'min-h-11 w-full rounded-image border border-hairline bg-surface px-3 text-[0.9375rem]';
+---
+
+<div data-collection data-preset={JSON.stringify(preset)}>
+  <form
+    method="get"
+    action=""
+    class="grid grid-cols-2 gap-3 border-y border-hairline py-5 sm:grid-cols-3 lg:grid-cols-6"
+    aria-label="Filter and sort artworks"
+    data-filter-form
+  >
+    {!preset.type && (
+      <label class="grid gap-1.5 text-sm text-muted">
+        Type
+        <select name="type" class={select}>
+          <option value="">All</option>
+          <option value="original">Originals</option>
+          <option value="print">Prints</option>
+        </select>
+      </label>
+    )}
+    <label class="grid gap-1.5 text-sm text-muted">
+      Size
+      <select name="size" class={select}>
+        <option value="">Any size</option>
+        {SIZES.map((s) => (
+          <option value={s}>{SIZE_LABELS[s]}</option>
+        ))}
+      </select>
+    </label>
+    <label class="grid gap-1.5 text-sm text-muted">
+      Colour
+      <select name="colour" class={select}>
+        <option value="">Any colour</option>
+        {colours.map((c) => (
+          <option value={c}>
+            {c[0]?.toUpperCase()}
+            {c.slice(1)}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label class="grid gap-1.5 text-sm text-muted">
+      Price
+      <select name="price" class={select}>
+        <option value="">Any price</option>
+        {PRICE_BANDS.map((p) => (
+          <option value={p}>{PRICE_LABELS[p]}</option>
+        ))}
+      </select>
+    </label>
+    <label class="grid gap-1.5 text-sm text-muted">
+      Availability
+      <select name="availability" class={select}>
+        <option value="">All</option>
+        <option value="available">Available</option>
+        <option value="sold">Sold</option>
+      </select>
+    </label>
+    <label class="grid gap-1.5 text-sm text-muted">
+      Sort by
+      <select name="sort" class={select}>
+        {SORTS.map((s) => (
+          <option value={s}>{SORT_LABELS[s]}</option>
+        ))}
+      </select>
+    </label>
+    <noscript>
+      <button class="btn btn-primary col-span-2" type="submit">
+        Apply
+      </button>
+    </noscript>
+  </form>
+
+  <p class="mt-5 text-sm text-muted" role="status" aria-live="polite" data-count>
+    {shown.length}
+    {shown.length === 1 ? 'artwork' : 'artworks'}
+  </p>
+
+  <ul class="mt-6 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-grid>
+    {shown.map(({ a, item }, i) => (
+      <li data-item={JSON.stringify(item)}>
+        <ArtworkCard
+          artwork={a}
+          priority={i < 2}
+          headingLevel="h2"
+          sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+        />
+      </li>
+    ))}
+  </ul>
+
+  <div hidden data-empty class="py-20 text-center">
+    <p class="font-heading text-3xl">Nothing matches those filters</p>
+    <p class="mt-3 text-muted">Try removing one, or ask for something made just for you.</p>
+    <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+      <button type="button" class="btn btn-ghost" data-reset>
+        Clear filters
+      </button>
+      <a href="/commission" class="btn btn-primary">
+        Commission a mandala
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { applyFilters, parseFilters, serialiseFilters, type FilterItem } from '@/lib/filters';
+
+  const root = document.querySelector<HTMLElement>('[data-collection]');
+  if (root) {
+    const form = root.querySelector<HTMLFormElement>('[data-filter-form]');
+    const grid = root.querySelector<HTMLElement>('[data-grid]');
+    const count = root.querySelector<HTMLElement>('[data-count]');
+    const empty = root.querySelector<HTMLElement>('[data-empty]');
+    if (!form || !grid || !count || !empty) throw new Error('Collection markup is incomplete');
+    const preset = JSON.parse(root.dataset.preset ?? '{}') as Record<string, string>;
+
+    const nodes = new Map<string, HTMLElement>();
+    const items: FilterItem[] = [];
+    grid.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => {
+      const item = JSON.parse(el.dataset.item ?? '{}') as FilterItem;
+      nodes.set(item.id, el);
+      items.push(item);
+    });
+
+    const read = () => {
+      const f = parseFilters(new URLSearchParams(location.search));
+      return { ...f, ...preset } as ReturnType<typeof parseFilters>;
+    };
+
+    const toForm = (f: ReturnType<typeof parseFilters>) => {
+      for (const name of ['type', 'size', 'colour', 'price', 'availability', 'sort']) {
+        const el = form.elements.namedItem(name);
+        if (el instanceof HTMLSelectElement)
+          el.value = (f as unknown as Record<string, string | undefined>)[name] ?? '';
+      }
+    };
+
+    const render = () => {
+      const f = read();
+      const ids = applyFilters(items, f);
+      const keep = new Set(ids);
+      for (const id of ids) {
+        const el = nodes.get(id);
+        if (el) grid.appendChild(el);
+      }
+      nodes.forEach((el, id) => (el.hidden = !keep.has(id)));
+      count.textContent = `${ids.length} ${ids.length === 1 ? 'artwork' : 'artworks'}`;
+      empty.hidden = ids.length > 0;
+      grid.hidden = ids.length === 0;
+    };
+
+    const fromForm = () => {
+      const data = new FormData(form);
+      const p = new URLSearchParams();
+      for (const [k, v] of data) if (typeof v === 'string' && v) p.set(k, v);
+      const f = parseFilters(p);
+      const qs = serialiseFilters(f);
+      history.replaceState(null, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+      render();
+    };
+
+    form.addEventListener('change', fromForm);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      fromForm();
+    });
+    root.querySelector('[data-reset]')?.addEventListener('click', () => {
+      form.reset();
+      fromForm();
+    });
+    window.addEventListener('pageshow', () => {
+      toForm(read());
+      render();
+    });
+    toForm(read());
+    render();
+  }
+</script>

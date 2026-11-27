@@ -1,0 +1,51 @@
+---
+/**
+ * Muted, looping video that loads only when scrolled into view (FR-HM-04, FR-CL-07,
+ * SRS §5.1 "videos load on interaction or when scrolled into view").
+ */
+interface Props {
+  src: string;
+  poster: string;
+  label: string;
+  width: number;
+  height: number;
+  class?: string;
+}
+const { src, poster, label, width, height, class: cls } = Astro.props;
+---
+
+<video
+  data-lazy-src={src}
+  poster={poster}
+  muted
+  loop
+  playsinline
+  preload="none"
+  width={width}
+  height={height}
+  aria-label={label}
+  class={cls}
+></video>
+
+<script>
+  const videos = document.querySelectorAll<HTMLVideoElement>('video[data-lazy-src]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) {
+          if (v.dataset.lazySrc) {
+            v.src = v.dataset.lazySrc;
+            delete v.dataset.lazySrc;
+          }
+          if (!reduce) void v.play().catch(() => undefined);
+        } else {
+          v.pause();
+        }
+      }
+    },
+    { rootMargin: '200px' },
+  );
+  videos.forEach((v) => io.observe(v));
+</script>

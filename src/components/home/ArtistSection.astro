@@ -1,0 +1,67 @@
+---
+/** FR-HM-04: portrait, 2–3 lines of her story, 20 s muted process video (lazy-loaded). */
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import LazyVideo from '@/components/LazyVideo.astro';
+import { SITE } from '@/lib/site';
+---
+
+<section class="bg-surface py-20 lg:py-28" aria-labelledby="artist-title">
+  <div class="container-page grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+    <div class="relative">
+      {SITE.artistPortrait ? (
+        <ArtworkImage
+          image={{
+            publicId: SITE.artistPortrait,
+            alt: `${SITE.artistName} in her studio`,
+            kind: 'lifestyle',
+            width: 1200,
+            height: 1500,
+          }}
+          sizes="(min-width: 1024px) 45vw, 100vw"
+          aspect={4 / 5}
+          class="w-full"
+        />
+      ) : (
+        <div
+          class="grid aspect-[4/5] w-full place-items-center rounded-image bg-ivory"
+          role="img"
+          aria-label="Artist portrait to be added"
+        >
+          <img
+            src="/placeholders/moon-garden.svg"
+            alt=""
+            width="1600"
+            height="1600"
+            loading="lazy"
+            class="w-3/5 opacity-30 mix-blend-multiply"
+          />
+          <span class="absolute bottom-4 text-sm text-muted">Portrait coming soon</span>
+        </div>
+      )}
+      {SITE.processVideo && (
+        <LazyVideo
+          src={SITE.processVideo.src}
+          poster={SITE.processVideo.poster}
+          label="The artist drawing a mandala, sped up"
+          width={720}
+          height={1280}
+          class="absolute -right-2 -bottom-8 w-2/5 rounded-image border-4 border-surface shadow-lg sm:-right-6"
+        />
+      )}
+    </div>
+    <div>
+      <p class="eyebrow">Meet the artist</p>
+      <h2 id="artist-title" class="mt-3 text-4xl sm:text-5xl">
+        Patience, one line at a time
+      </h2>
+      <div class="mt-6 flex max-w-prose flex-col gap-4 text-lg leading-relaxed text-ink/85">
+        {SITE.artistIntro.map((p) => (
+          <p>{p}</p>
+        ))}
+      </div>
+      <a href="/about" class="btn btn-ghost mt-8">
+        Read her story
+      </a>
+    </div>
+  </div>
+</section>

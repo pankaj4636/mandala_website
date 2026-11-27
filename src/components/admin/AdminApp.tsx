@@ -8,9 +8,11 @@ import { getBrowserClient } from '@/lib/supabase-browser';
 import type { TabProps } from './types';
 
 const TABS = {
+  dashboard: { label: 'Dashboard', View: lazy(() => import('./DashboardTab')) },
   artworks: { label: 'Artworks', View: lazy(() => import('./ArtworksTab')) },
   orders: { label: 'Orders', View: lazy(() => import('./OrdersTab')) },
   commissions: { label: 'Commissions', View: lazy(() => import('./CommissionsTab')) },
+  settings: { label: 'Settings', View: lazy(() => import('./SettingsTab')) },
 } satisfies Record<string, { label: string; View: (p: TabProps) => preact.JSX.Element }>;
 type TabKey = keyof typeof TABS;
 
@@ -98,7 +100,7 @@ function SignIn({ db }: { db: SupabaseClient }) {
 export default function AdminApp({ supabaseUrl, anonKey, cloudName }: Props) {
   const [db, setDb] = useState<SupabaseClient | null>(null);
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [tab, setTab] = useState<TabKey>('orders');
+  const [tab, setTab] = useState<TabKey>('dashboard');
 
   useEffect(() => {
     if (!supabaseUrl || !anonKey) return setUser(null);

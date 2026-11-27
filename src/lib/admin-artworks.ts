@@ -209,7 +209,7 @@ export function planArtwork(f: ArtworkForm): ArtworkPlan {
         framed: f.framed,
         hours_taken: hours ?? null,
         pen_size: text(f.penSize),
-        story: text(f.story),
+        story: storyToHtml(f.story),
         making_notes: text(f.makingNotes),
         series_id: f.seriesId || null,
         featured: f.featured,
@@ -229,4 +229,29 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item as T);
   return next;
+}
+
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The story is typed as plain paragraphs (blank line between them) and stored as escaped <p> HTML, so no markup can be injected. */
+export function storyToHtml(text: string): string | null {
+  const paras = text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return paras.length ? paras.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('') : null;
+}
+
+export function htmlToStory(html: string | null): string {
+  if (!html) return '';
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p>/gi, '\n\n')
+    .replace(/<\/?p>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
 }

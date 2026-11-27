@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_ARTWORK, moveItem, planArtwork, slugify, type ArtworkForm } from '@/lib/admin-artworks';
+import {
+  EMPTY_ARTWORK,
+  htmlToStory,
+  moveItem,
+  storyToHtml,
+  planArtwork,
+  slugify,
+  type ArtworkForm,
+} from '@/lib/admin-artworks';
 
 const orig = { label: 'Original', price: '25,000', stock: '1', sizeBand: 'M', isOriginal: true };
 const print = { label: 'A4 print', price: '1800', stock: '20', sizeBand: 'S', isOriginal: false };
@@ -82,5 +90,19 @@ describe('moveItem', () => {
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
     expect(moveItem(['a', 'b'], 0, 5)).toEqual(['a', 'b']);
+  });
+});
+
+describe('story text', () => {
+  it('stores escaped paragraphs and reads them back', () => {
+    const html = storyToHtml('First <b>line</b>\nsecond line\n\nNew paragraph & more');
+    expect(html).toBe('<p>First &lt;b&gt;line&lt;/b&gt;<br>second line</p><p>New paragraph &amp; more</p>');
+    expect(htmlToStory(html)).toBe('First <b>line</b>\nsecond line\n\nNew paragraph & more');
+    expect(storyToHtml('   ')).toBeNull();
+    expect(htmlToStory(null)).toBe('');
+  });
+  it('plans the story as html', () => {
+    const p = planArtwork({ ...good, story: 'A <script>x</script>' });
+    expect(p.ok && p.rows.artwork['story']).toBe('<p>A &lt;script&gt;x&lt;/script&gt;</p>');
   });
 });

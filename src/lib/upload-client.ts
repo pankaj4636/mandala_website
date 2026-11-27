@@ -8,8 +8,20 @@ export function checkImage(file: { size: number; type: string }): string | null 
   return null;
 }
 
-export async function uploadImage(file: Blob): Promise<string> {
-  const sig = await fetch('/api/upload-signature', { method: 'POST' });
+export interface UploadResult {
+  url: string;
+  publicId: string;
+  width: number;
+  height: number;
+}
+
+/** `endpoint` and `headers` let the admin use its own signed route (folder 'artworks') with its bearer token. */
+export async function uploadImageFull(
+  file: Blob,
+  endpoint = '/api/upload-signature',
+  headers: Record<string, string> = {},
+): Promise<UploadResult> {
+  const sig = await fetch(endpoint, { method: 'POST', headers });
   if (!sig.ok) throw new Error('Uploads are not available right now.');
   const p = (await sig.json()) as {
     signature: string;
@@ -31,5 +43,10 @@ export async function uploadImage(file: Blob): Promise<string> {
     body: form,
   });
   if (!res.ok) throw new Error('The image could not be uploaded.');
-  return ((await res.json()) as { secure_url: string }).secure_url;
+  const r = (await res.json()) as { secure_url: string; public_id: string; width: number; height: number };
+  return { url: r.secure_url, publicId: r.public_id, width: r.width, height: r.height };
+}
+
+export async function uploadImage(file: Blob): Promise<string> {
+  return (await uploadImageFull(file)).url;
 }

@@ -87,7 +87,7 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
   shipping email and CSV, commissions, artwork editor with Cloudinary uploads, offers and single-use codes,
   settings, email campaign report, review moderation) and the debounced rebuild hook.
   Admin setup: run `supabase/make-admin.sql`, set the 7-day session limit, set `DEPLOY_HOOK_URL`.
-  Open/click tracking is wired (set the Resend webhook to include delivered, opened, clicked, bounced, complained). Commission advance/balance payment links are built (admin request page; the signed payment_link.paid webhook marks the advance paid; enable payment_link.paid on the existing Razorpay webhook). Offer campaigns to a segment are built (Emails tab: pick an offer, audience, time). Still to do: customer list, abandoned-cart reminder (FR-EM-12), wall preview, commission history in the account, "send test to me" for campaigns.
+  Open/click tracking is wired (set the Resend webhook to include delivered, opened, clicked, bounced, complained). Commission advance/balance payment links are built (admin request page; the signed payment_link.paid webhook marks the advance paid; enable payment_link.paid on the existing Razorpay webhook). Offer campaigns to a segment are built (Emails tab: pick an offer, audience, time). Customer list is built (Customers tab, CSV download). Still to do: abandoned-cart reminder (FR-EM-12), wall preview, commission history in the account, "send test to me" for campaigns.
 - [ ] Week 8 — Hardening and launch
 
 ## Placeholders to replace (SRS §10.3)

@@ -12,6 +12,7 @@ const TABS = {
   artworks: { label: 'Artworks', View: lazy(() => import('./ArtworksTab')) },
   orders: { label: 'Orders', View: lazy(() => import('./OrdersTab')) },
   commissions: { label: 'Commissions', View: lazy(() => import('./CommissionsTab')) },
+  customers: { label: 'Customers', View: lazy(() => import('./CustomersTab')) },
   offers: { label: 'Offers', View: lazy(() => import('./OffersTab')) },
   campaigns: { label: 'Emails', View: lazy(() => import('./CampaignsTab')) },
   reviews: { label: 'Reviews', View: lazy(() => import('./ReviewsTab')) },

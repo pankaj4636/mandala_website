@@ -1,0 +1,41 @@
+---
+/**
+ * Floating WhatsApp button on every public page (FR-CT-01). Plain link, zero JS; the
+ * prefilled text depends on the page. Falls back to email if no number is set (SRS §8).
+ */
+import Icon from '@/components/icons/Icon.astro';
+import { waLink, waMessage, type WaContext } from '@/lib/whatsapp';
+
+interface Props {
+  number: string;
+  email: string;
+  context?: WaContext | undefined;
+}
+const { number, email, context } = Astro.props;
+const ctx: WaContext = context ?? { page: 'general', path: Astro.url.pathname };
+
+let href: string;
+let label: string;
+try {
+  href = waLink(number, waMessage(ctx));
+  label = 'Chat on WhatsApp';
+} catch {
+  href = `mailto:${email}`;
+  label = 'Email us';
+}
+const isWhatsApp = href.startsWith('https://wa.me/');
+---
+
+<a
+  href={href}
+  target={isWhatsApp ? '_blank' : undefined}
+  rel={isWhatsApp ? 'noopener' : undefined}
+  data-analytics="whatsapp_click"
+  class="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center gap-2 rounded-full bg-[#1f7a4d] pr-5 pl-4 text-surface shadow-[0_8px_24px_-8px_rgb(0_0_0/0.35)] transition-transform duration-300 ease-calm hover:-translate-y-0.5 focus-visible:outline-offset-4 print:hidden"
+  aria-label={label}
+>
+  <Icon name={isWhatsApp ? 'whatsapp' : 'mail'} size={26} />
+  <span class="hidden text-[0.9375rem] font-medium sm:inline">
+    {isWhatsApp ? 'Chat with the artist' : 'Email'}
+  </span>
+</a>

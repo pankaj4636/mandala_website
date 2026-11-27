@@ -18,7 +18,8 @@
     "cf-typegen": "wrangler types",
     "test": "vitest run",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "budgets": "node scripts/check-budgets.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

@@ -20,5 +20,9 @@ export default tseslint.config(
       eqeqeq: ['error', 'always'],
     },
   },
+  {
+    files: ['scripts/**'],
+    rules: { 'no-console': 'off' },
+  },
   prettier,
 );

@@ -13,6 +13,15 @@ import {
 import { formatINR } from '@/lib/money';
 import { quoteShipping, type ShippingSettings } from '@/lib/shipping';
 
+interface Quote {
+  subtotalPaise: number;
+  discountPaise: number;
+  shippingPaise: number;
+  totalPaise: number;
+  offerName: string | null;
+  codeMessage: string | null;
+}
+
 interface Props {
   shipping: ShippingSettings;
 }
@@ -25,8 +34,36 @@ export default function CheckoutForm({ shipping }: Props) {
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [codeInput, setCodeInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState('');
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoting, setQuoting] = useState(false);
 
   useEffect(() => setCart(loadCart()), []);
+
+  // Server-side price (automatic offers + optional code). Falls back to the local estimate if it is unavailable.
+  async function refreshQuote(code: string, items: CartItem[]) {
+    setQuoting(true);
+    try {
+      const res = await fetch('/api/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((c) => ({ variantId: c.variantId, qty: c.qty })),
+          ...(code ? { code } : {}),
+        }),
+      });
+      if (res.ok) setQuote((await res.json()) as Quote);
+    } catch {
+      /* keep the estimate */
+    } finally {
+      setQuoting(false);
+    }
+  }
+
+  useEffect(() => {
+    if (cart && cart.length > 0) void refreshQuote(appliedCode, cart);
+  }, [cart, appliedCode]);
 
   if (cart === null) return <p class="text-muted">Loading…</p>;
   if (cart.length === 0) {
@@ -42,11 +79,14 @@ export default function CheckoutForm({ shipping }: Props) {
   }
 
   const sub = cartSubtotal(cart);
-  const quote = quoteShipping(
+  const est = quoteShipping(
     cart.map((c) => c.sizeBand),
     sub,
     shipping,
   );
+  const discount = quote?.discountPaise ?? 0;
+  const shippingPaise = quote ? quote.shippingPaise : est.shippingPaise;
+  const total = quote ? quote.totalPaise : sub + est.shippingPaise;
 
   const set = (k: CheckoutField) => (e: Event) => {
     const value = (e.target as HTMLInputElement).value;
@@ -185,12 +225,43 @@ export default function CheckoutForm({ shipping }: Props) {
         <dl class="mt-4 grid grid-cols-[1fr_auto] gap-y-2 border-t border-hairline pt-4 text-sm">
           <dt class="text-muted">Subtotal</dt>
           <dd class="text-right tabular-nums">{formatINR(sub)}</dd>
+          {discount > 0 && (
+            <>
+              <dt class="text-muted">Discount</dt>
+              <dd class="text-right tabular-nums">−{formatINR(discount)}</dd>
+            </>
+          )}
           <dt class="text-muted">Shipping</dt>
-          <dd class="text-right tabular-nums">{quote.free ? 'Free' : formatINR(quote.shippingPaise)}</dd>
+          <dd class="text-right tabular-nums">{shippingPaise === 0 ? 'Free' : formatINR(shippingPaise)}</dd>
+          <dt class="border-t border-hairline pt-2 text-base">Total</dt>
+          <dd class="border-t border-hairline pt-2 text-right text-base tabular-nums">{formatINR(total)}</dd>
         </dl>
-        <p class="mt-3 text-sm text-muted">
-          Any offer or code is applied on the next step; the final total is confirmed before you pay.
-        </p>
+        <div class="mt-4 border-t border-hairline pt-4">
+          <label class="block text-sm" for="f-code">
+            Discount code
+            <span class="mt-1 flex gap-2">
+              <input
+                id="f-code"
+                value={codeInput}
+                onInput={(e) => setCodeInput((e.target as HTMLInputElement).value)}
+                class={FIELD + ' mt-0 uppercase'}
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                class="btn btn-ghost shrink-0"
+                disabled={quoting || codeInput.trim().length < 4}
+                onClick={() => setAppliedCode(codeInput.trim().toUpperCase())}
+              >
+                Apply
+              </button>
+            </span>
+          </label>
+          <p class="mt-2 text-sm" role="status" aria-live="polite">
+            {quote?.codeMessage ?? (quote?.offerName ? `Offer applied: ${quote.offerName}` : '')}
+          </p>
+        </div>
+        <p class="mt-3 text-sm text-muted">The final total is confirmed by our server before you pay.</p>
         {serverError && (
           <p role="alert" class="mt-4 text-sm text-[#a33a2a]">
             {serverError}

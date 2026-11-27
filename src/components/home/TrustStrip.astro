@@ -1,0 +1,33 @@
+---
+/** FR-HM-07: certificate, packaging, India-wide shipping, WhatsApp reply promise. */
+import Icon from '@/components/icons/Icon.astro';
+
+interface Props {
+  replyHours: number;
+}
+const { replyHours } = Astro.props;
+const items = [
+  {
+    icon: 'certificate',
+    title: 'Certificate of authenticity',
+    text: 'Signed and numbered with every original.',
+  },
+  { icon: 'box', title: 'Secure packaging', text: 'Flat, corner-protected and waterproof.' },
+  { icon: 'truck', title: 'Ships across India', text: 'Tracked delivery to your door.' },
+  { icon: 'whatsapp', title: `WhatsApp reply in ${replyHours} h`, text: 'Talk to the artist directly.' },
+] as const;
+---
+
+<section aria-label="Why buy here" class="border-y border-hairline bg-surface">
+  <ul class="container-page grid grid-cols-2 gap-x-6 gap-y-8 py-10 lg:grid-cols-4">
+    {items.map((i) => (
+      <li class="flex flex-col gap-2 sm:flex-row sm:gap-4">
+        <Icon name={i.icon} size={28} class="shrink-0 text-gold" />
+        <div>
+          <p class="font-medium">{i.title}</p>
+          <p class="mt-0.5 text-sm text-muted">{i.text}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+</section>

@@ -1,11 +1,28 @@
 ---
+/** Homepage (SRS §3 `/`, FR-HM-01..09). Static, rebuilt when the artist publishes. */
 import SiteLayout from '@/layouts/SiteLayout.astro';
+import Hero from '@/components/home/Hero.astro';
+import TrustStrip from '@/components/home/TrustStrip.astro';
+import { getFeatured, getSettings } from '@/lib/catalogue';
+import { SITE } from '@/lib/site';
+import { personLd } from '@/lib/seo';
+import { mainImage } from '@/lib/types';
+
+const [featured, settings] = await Promise.all([getFeatured(4), getSettings()]);
+const signature = featured[0];
+if (!signature) throw new Error('Homepage needs at least one featured artwork');
+const heroImg = mainImage(signature);
+const site = Astro.site ?? new URL('https://example.com');
 ---
 
-<SiteLayout loader>
-  <section class="container-page py-24">
-    <p class="eyebrow">Coming together</p>
-    <h1 class="mt-4 text-5xl">Mandala Art</h1>
-    <hr class="gold-rule mt-6" />
-  </section>
+<SiteLayout
+  loader
+  description={SITE.description}
+  jsonLd={[personLd({ name: SITE.artistName, url: new URL('/about', site).toString() })]}
+>
+  {heroImg?.publicId.startsWith('/') && (
+    <link slot="head-preload" rel="preload" as="image" href={heroImg.publicId} fetchpriority="high" />
+  )}
+  <Hero artwork={signature} />
+  <TrustStrip replyHours={settings.contact.reply_hours} />
 </SiteLayout>

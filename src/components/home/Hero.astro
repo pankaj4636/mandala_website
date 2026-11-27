@@ -1,0 +1,46 @@
+---
+/** FR-HM-01: one signature artwork, one line of copy, two calls to action. */
+import ArtworkImage from '@/components/ArtworkImage.astro';
+import { mainImage, type Artwork } from '@/lib/types';
+
+interface Props {
+  artwork: Artwork;
+}
+const { artwork } = Astro.props;
+const img = mainImage(artwork);
+---
+
+<section class="container-page grid items-center gap-10 pt-6 pb-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-12 lg:pb-24">
+  <figure class="relative order-1 lg:order-2">
+    {img && (
+      <ArtworkImage
+        image={img}
+        sizes="(min-width: 1280px) 600px, (min-width: 1024px) 48vw, 100vw"
+        priority
+        aspect={1}
+        class="mx-auto w-full max-w-[38rem] shadow-[0_30px_60px_-30px_rgb(28_26_23/0.35)]"
+      />
+    )}
+    <figcaption class="mt-3 text-center text-sm text-muted lg:text-right">
+      <a href={`/collection/${artwork.slug}`} class="hover:text-ink">
+        <span class="font-heading text-base text-ink italic">{artwork.title}</span>
+        {artwork.hoursTaken && <> · {artwork.hoursTaken} hours by hand</>}
+      </a>
+    </figcaption>
+  </figure>
+
+  <div class="order-2 lg:order-1">
+    <p class="eyebrow">Handmade mandala art · India</p>
+    <h1 class="mt-5 max-w-[14ch] text-[2.75rem] leading-[1.05] sm:text-6xl lg:text-7xl">
+      Mandalas drawn by hand, one line at a time.
+    </h1>
+    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+      <a href="/collection" class="btn btn-primary" data-analytics="hero_explore">
+        Explore the collection
+      </a>
+      <a href="/commission" class="btn btn-ghost" data-analytics="hero_commission">
+        Commission yours
+      </a>
+    </div>
+  </div>
+</section>

@@ -34,6 +34,7 @@ function repo(o: Partial<CampaignRepo> & { people?: number } = {}): CampaignRepo
   return {
     claimDue: vi.fn(async () => camp),
     loadArtworks: vi.fn(async () => [art]),
+    loadOffer: vi.fn(async () => null),
     pending: vi.fn(async (_c, limit) => people.slice(0, limit)),
     begin: vi.fn(async () => true),
     markSent: vi.fn(async () => undefined),
@@ -106,5 +107,47 @@ describe('storyExcerpt', () => {
     const long = storyExcerpt(`<p>${'word '.repeat(100)}</p>`);
     expect(long.length).toBeLessThanOrEqual(222);
     expect(long.endsWith('…')).toBe(true);
+  });
+
+  describe('offer campaigns', () => {
+    const offerCamp: Campaign = {
+      id: 'c2',
+      kind: 'offer',
+      subject: 'Diwali',
+      artwork_ids: [],
+      offer_id: 'o1',
+    };
+    const info = {
+      name: 'Diwali sale',
+      code: 'DIWALI10',
+      kind: 'percent' as const,
+      value: 10,
+      buyN: null,
+      minOrderPaise: 0,
+      endsAt: null,
+    };
+    it('sends the offer email with the code, to the whole batch', async () => {
+      const send = vi.fn(async (_e: Email) => undefined);
+      const r = repo({ claimDue: vi.fn(async () => offerCamp), loadOffer: vi.fn(async () => info) });
+      const res = await runDueCampaign(r, send, () => ctx);
+      expect(res).toMatchObject({ sent: 2, finished: true });
+      const e = send.mock.calls[0]?.[0] as Email;
+      expect(e.subject).toBe('Diwali');
+      expect(e.text).toContain('DIWALI10');
+      expect(e.html).toContain('10% off');
+      expect(e.headers?.['List-Unsubscribe']).toBeTruthy();
+    });
+    it('cancels when the offer has ended or been switched off', async () => {
+      const send = vi.fn();
+      const r = repo({ claimDue: vi.fn(async () => offerCamp) });
+      expect(await runDueCampaign(r, send, () => ctx)).toMatchObject({ sent: 0, finished: true });
+      expect(r.cancel).toHaveBeenCalledWith('c2');
+      expect(send).not.toHaveBeenCalled();
+    });
+    it('cancels kinds it cannot send yet instead of emailing the wrong thing', async () => {
+      const r = repo({ claimDue: vi.fn(async () => ({ ...offerCamp, kind: 'newsletter' })) });
+      await runDueCampaign(r, vi.fn(), () => ctx);
+      expect(r.cancel).toHaveBeenCalled();
+    });
   });
 });

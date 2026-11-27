@@ -497,6 +497,50 @@ export default async function checks(db) {
       assert.equal((await db.query(`select * from claim_stock_alerts(10)`)).rows.length, 1);
     },
   );
+  await run('offer campaigns reach only the chosen segment (FR-EM-10)', async () => {
+    await db.query(`delete from email_campaigns`);
+    await db.query(`delete from email_subscribers`);
+    const mk = async (email, customerId) =>
+      (
+        await one(
+          db,
+          `insert into email_subscribers (email, customer_id, verified_at, offers, consent_at, consent_source) values ($1, $2, now(), true, now(), 't') returning id`,
+          [email, customerId],
+        )
+      ).id;
+    const cust = (await one(db, `insert into customers (email) values ('wl@x.in') returning id`)).id;
+    await mk('buyer@x.in', null);
+    await mk('old@x.in', null);
+    await mk('wl@x.in', cust);
+    await mk('never@x.in', null);
+    const order = (email, paidAgo) =>
+      db.query(
+        `insert into orders (email, status, buyer_name, phone, shipping_address, subtotal_paise, total_paise, paid_at, razorpay_payment_id)
+         values ($1, 'paid', 'n', '9999999999', '{}'::jsonb, 1000, 1000, clock_timestamp() - ($2 || ' days')::interval, 'pay_' || md5(random()::text))`,
+        [email, paidAgo],
+      );
+    await order('buyer@x.in', '10');
+    await order('old@x.in', '400');
+    const art = (await one(db, `select id from artworks limit 1`))?.id;
+    const emailsFor = async (segment) => {
+      const c = await one(
+        db,
+        `insert into email_campaigns (kind, subject, segment, scheduled_for) values ('offer', 'x', $1, now()) returning id`,
+        [segment],
+      );
+      return (
+        await db.query(`select email from campaign_pending_recipients($1, 50) order by email`, [c.id])
+      ).rows.map((r) => r.email);
+    };
+    assert.deepEqual(await emailsFor('all_opted_in'), ['buyer@x.in', 'never@x.in', 'old@x.in', 'wl@x.in']);
+    assert.deepEqual(await emailsFor('past_buyers'), ['buyer@x.in', 'old@x.in']);
+    assert.deepEqual(await emailsFor('lapsed_180d'), ['never@x.in', 'old@x.in', 'wl@x.in']);
+    assert.deepEqual(await emailsFor('everyone-typo'), []);
+    if (art) {
+      await db.query(`insert into wishlist_items (customer_id, artwork_id) values ($1, $2)`, [cust, art]);
+      assert.deepEqual(await emailsFor(`wishlist:${art}`), ['wl@x.in']);
+    }
+  });
   await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
     await db.query(`delete from email_campaigns`);
     await db.query(`delete from email_subscribers`);

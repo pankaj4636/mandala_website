@@ -3,7 +3,13 @@
  * Each run sends at most `batch` emails, so the Worker stays inside its time limit; a big audience is finished
  * over several runs. The send is recorded BEFORE the email goes out, so a crash can never double-email anyone.
  */
-import { newArtworkEmail, newArtworkSubject, type EmailArtwork, type MarketingCtx } from './marketing-emails';
+import {
+  newArtworkEmail,
+  offerEmail,
+  type EmailArtwork,
+  type MarketingCtx,
+  type OfferInfo,
+} from './marketing-emails';
 import type { SendEmail } from './resend';
 
 export interface Campaign {
@@ -11,12 +17,15 @@ export interface Campaign {
   kind: string;
   subject: string;
   artwork_ids: string[];
+  offer_id?: string | null;
 }
 
 export interface CampaignRepo {
   claimDue(): Promise<Campaign | null>;
   /** published artworks only, in the order given */
   loadArtworks(ids: string[]): Promise<EmailArtwork[]>;
+  /** the offer if it is still active and not expired */
+  loadOffer(offerId: string): Promise<OfferInfo | null>;
   pending(campaignId: string, limit: number): Promise<{ subscriberId: string; email: string }[]>;
   /** false when this person already has a send row for the campaign */
   begin(campaignId: string, subscriberId: string): Promise<boolean>;
@@ -42,9 +51,12 @@ export async function runDueCampaign(
   const c = await repo.claimDue();
   if (!c) return { campaignId: null, sent: 0, failed: 0, finished: false };
 
-  const artworks = c.kind === 'new_artwork' ? await repo.loadArtworks(c.artwork_ids) : [];
-  // everything was unpublished or deleted before the send time: nothing to announce
-  if (c.kind !== 'new_artwork' || artworks.length === 0) {
+  const artworks = c.artwork_ids.length ? await repo.loadArtworks(c.artwork_ids) : [];
+  const offer = c.kind === 'offer' && c.offer_id ? await repo.loadOffer(c.offer_id) : null;
+  // nothing left to announce: artworks all unpublished, offer ended or switched off, or an unsupported kind
+  const sendable =
+    c.kind === 'new_artwork' ? artworks.length > 0 : c.kind === 'offer' ? offer !== null : false;
+  if (!sendable) {
     await repo.cancel(c.id);
     return { campaignId: c.id, sent: 0, failed: 0, finished: true };
   }
@@ -56,8 +68,12 @@ export async function runDueCampaign(
   for (const p of people) {
     if (!(await repo.begin(c.id, p.subscriberId))) continue;
     try {
-      const email = await newArtworkEmail(artworks, { subscriberId: p.subscriberId, email: p.email }, ctx);
-      const id = await send({ ...email, subject: c.subject || newArtworkSubject(artworks) });
+      const who = { subscriberId: p.subscriberId, email: p.email };
+      const email =
+        offer !== null
+          ? await offerEmail(offer, artworks, who, ctx, c.subject)
+          : await newArtworkEmail(artworks, who, ctx);
+      const id = await send({ ...email, subject: c.subject || email.subject });
       await repo.markSent(c.id, p.subscriberId, typeof id === 'string' ? id : null);
       sent++;
     } catch (e) {

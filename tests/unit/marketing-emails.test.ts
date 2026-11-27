@@ -102,3 +102,42 @@ describe('newArtworkEmail', () => {
     expect(e.html.match(/View the artwork/g)).toHaveLength(5);
   });
 });
+
+import { offerEmail, offerHeadline } from '@/lib/marketing-emails';
+
+describe('offerEmail', () => {
+  const o = {
+    name: 'Gift <b>set</b>',
+    code: null,
+    kind: 'flat' as const,
+    value: 50000,
+    buyN: null,
+    minOrderPaise: 200000,
+    endsAt: new Date('2026-12-31T10:00:00Z'),
+  };
+  it('words each kind of offer', () => {
+    expect(offerHeadline({ ...o, kind: 'percent', value: 15 })).toBe('15% off');
+    expect(offerHeadline({ ...o, kind: 'free_shipping' })).toBe('Free shipping');
+    expect(offerHeadline({ ...o, kind: 'buy_n', buyN: 3, value: 20 })).toBe('Buy 3, get 20% off');
+    expect(offerHeadline(o)).toContain('₹500');
+  });
+  it('escapes the name, says automatic offers apply at checkout, and states the terms', async () => {
+    const e = await offerEmail(
+      o,
+      [],
+      { subscriberId: 's1', email: 'a@x.in' },
+      {
+        siteName: 'M',
+        siteUrl: 'https://x.in',
+        whatsapp: '91',
+        postalAddress: 'Pune',
+        tokenSecret: 's'.repeat(40),
+        campaignId: 'c',
+      },
+    );
+    expect(e.html).not.toContain('<b>set');
+    expect(e.html).toContain('Applied automatically');
+    expect(e.text).toContain('Valid until 31 December 2026');
+    expect(e.text).toContain('Unsubscribe:');
+  });
+});

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { imageUrl } from './cloudinary';
 import type { Campaign, CampaignRepo } from './campaign-service';
-import type { EmailArtwork } from './marketing-emails';
+import type { EmailArtwork, OfferInfo } from './marketing-emails';
 
 const must = <T>(res: { data: T; error: { message: string } | null }, what: string): NonNullable<T> => {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
@@ -79,6 +79,34 @@ export function createCampaignRepo(db: SupabaseClient, cloudName: string): Campa
         });
       }
       return out;
+    },
+    async loadOffer(offerId) {
+      const { data, error } = await db
+        .from('offers')
+        .select('name,code,kind,value,buy_n,min_order_paise,ends_at,starts_at,active')
+        .eq('id', offerId)
+        .maybeSingle();
+      if (error) throw new Error(`offer: ${error.message}`);
+      const o = data as {
+        name: string;
+        code: string | null;
+        kind: OfferInfo['kind'];
+        value: number;
+        buy_n: number | null;
+        min_order_paise: number;
+        ends_at: string | null;
+        active: boolean;
+      } | null;
+      if (!o?.active || (o.ends_at && new Date(o.ends_at) <= new Date())) return null;
+      return {
+        name: o.name,
+        code: o.code,
+        kind: o.kind,
+        value: o.value,
+        buyN: o.buy_n,
+        minOrderPaise: o.min_order_paise,
+        endsAt: o.ends_at ? new Date(o.ends_at) : null,
+      };
     },
     async pending(campaignId, limit) {
       const rows = must(

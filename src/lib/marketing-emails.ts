@@ -248,3 +248,100 @@ ${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
   ].join('\n');
   return { to, subject: heading, html, text };
 }
+
+export interface OfferInfo {
+  name: string;
+  /** null for an automatic offer: the email says it applies at checkout */
+  code: string | null;
+  kind: 'percent' | 'flat' | 'free_shipping' | 'buy_n';
+  value: number;
+  buyN: number | null;
+  minOrderPaise: number;
+  endsAt: Date | null;
+}
+
+export function offerHeadline(o: OfferInfo): string {
+  switch (o.kind) {
+    case 'percent':
+      return `${o.value}% off`;
+    case 'flat':
+      return `${formatINR(o.value)} off`;
+    case 'free_shipping':
+      return 'Free shipping';
+    case 'buy_n':
+      return `Buy ${o.buyN ?? 2}, get ${o.value}% off`;
+  }
+}
+
+const IST_DATE = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+});
+
+/** An offer announcement, optionally with pieces to look at. Works for any segment (FR-EM-10). */
+export async function offerEmail(
+  offer: OfferInfo,
+  artworks: readonly EmailArtwork[],
+  r: Recipient,
+  ctx: MarketingCtx,
+  subjectOverride?: string,
+): Promise<Email> {
+  const links = await unsubscribeLinks(ctx, r.subscriberId);
+  const headline = offerHeadline(offer);
+  const subject = subjectOverride || `${headline}: ${offer.name}`;
+  const how = offer.code ? `Use code ${offer.code} at checkout.` : 'Applied automatically at checkout.';
+  const fine = [
+    offer.minOrderPaise > 0 ? `On orders above ${formatINR(offer.minOrderPaise)}.` : '',
+    offer.endsAt ? `Valid until ${IST_DATE.format(offer.endsAt)}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const shop = utm(`${base(ctx.siteUrl)}/collection`, ctx.campaignId, 'shop');
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#faf7f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f2"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:Helvetica,Arial,sans-serif;color:#2b2622">
+<tr><td style="padding:0 24px 8px"><p style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#8a6a2a;margin:0">${escapeHtml(ctx.siteName)}</p>
+<h1 style="font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:normal;margin:12px 0 8px">${escapeHtml(headline)}</h1>
+<p style="font-size:18px;margin:0 0 12px">${escapeHtml(offer.name)}</p>
+<p style="font-size:16px;margin:0 0 4px"><strong>${escapeHtml(how)}</strong></p>
+${fine ? `<p style="font-size:14px;color:#6b625a;margin:0 0 20px">${escapeHtml(fine)}</p>` : ''}
+<a href="${escapeHtml(shop)}" style="display:inline-block;background:#8a6a2a;color:#faf7f2;text-decoration:none;padding:12px 22px;border-radius:999px;font-size:15px;margin:0 0 24px">Browse the collection</a></td></tr>
+${artworks.length ? `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${artworks.map((a) => artworkBlock(a, ctx)).join('')}</table></td></tr>` : ''}
+<tr><td style="padding:16px 24px;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#6b625a">
+You are receiving this because you asked to hear about offers.<br>
+<a href="${escapeHtml(links.preferences)}" style="color:#6b625a">Email preferences</a> · <a href="${escapeHtml(links.unsubscribe)}" style="color:#6b625a">Unsubscribe</a><br>
+${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [
+    headline,
+    offer.name,
+    how,
+    fine,
+    '',
+    `Browse: ${shop}`,
+    ...artworks.flatMap((a) => [
+      '',
+      a.title,
+      priceLine(a),
+      utm(`${base(ctx.siteUrl)}/collection/${a.slug}`, ctx.campaignId, a.slug),
+    ]),
+    '',
+    `Email preferences: ${links.preferences}`,
+    `Unsubscribe: ${links.unsubscribe}`,
+    `${ctx.siteName} · ${ctx.postalAddress}`,
+  ]
+    .filter((x, i, arr) => !(x === '' && (arr[i - 1] === '' || i === 0)))
+    .join('\n');
+  return {
+    to: r.email,
+    subject,
+    html,
+    text,
+    headers: {
+      'List-Unsubscribe': `<${links.unsubscribe}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
+}

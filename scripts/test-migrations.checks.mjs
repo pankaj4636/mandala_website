@@ -470,4 +470,30 @@ export default async function checks(db) {
     );
     await assert.rejects(db.query(`select purge_deleted_customers(0)`));
   });
+  await run(
+    'email preferences record consent when on and unsubscribe when all off (FR-AC-07, NFR-PR-05)',
+    async () => {
+      const u = await one(db, `insert into auth.users (email) values ('pref@x.in') returning id`);
+      await as('authenticated', u.id);
+      await db.query(`select ensure_customer()`);
+      await db.query(`select set_email_preferences(true, false, true)`);
+      let r = await one(
+        db,
+        `select new_artworks, offers, newsletter, consent_source, consent_text, unsubscribed_at from email_subscribers`,
+      );
+      assert.deepEqual(
+        [r.new_artworks, r.offers, r.newsletter, r.consent_source],
+        [true, false, true, 'account'],
+      );
+      assert.ok(r.consent_text);
+      assert.equal(r.unsubscribed_at, null);
+      await db.query(`select set_email_preferences(false, false, false)`);
+      r = await one(db, `select new_artworks, newsletter, unsubscribed_at from email_subscribers`);
+      assert.deepEqual([r.new_artworks, r.newsletter], [false, false]);
+      assert.ok(r.unsubscribed_at);
+      await db.query(`select set_email_preferences(false, true, false)`);
+      assert.equal((await one(db, `select unsubscribed_at from email_subscribers`)).unsubscribed_at, null);
+      assert.equal((await one(db, `select count(*)::int as n from email_subscribers`)).n, 1);
+    },
+  );
 }

@@ -12,7 +12,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/lib/**/*.ts'],
-      exclude: ['src/lib/**/*.d.ts'],
+      // build-time data access is exercised by the build itself, not unit tests
+      exclude: ['src/lib/**/*.d.ts', 'src/lib/catalogue.ts'],
       reporter: ['text', 'html'],
       // NFR-MT-02: ≥ 80% coverage of pricing, shipping, reservation and webhook logic
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

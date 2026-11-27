@@ -119,4 +119,57 @@ export default async function checks(db) {
       ),
     );
   });
+
+  await run('a 1-use coupon cannot be used twice, even concurrently (§10.2, FR-OF-07)', async () => {
+    const off = await one(
+      db,
+      `insert into offers (name, code, kind, value, max_uses) values ('Launch', 'LAUNCH10', 'percent', 10, 1) returning id`,
+    );
+    const mk = (e) =>
+      one(
+        db,
+        `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+         values ('b', '9876543210', $1, '{}', 100, 100) returning id`,
+        [e],
+      );
+    const o1 = await mk('a@x.in');
+    const o2 = await mk('b@x.in');
+    assert.equal((await one(db, `select reserve_offer_use($1, $2, 'a@x.in') as r`, [off.id, o1.id])).r, null);
+    assert.equal(
+      (await one(db, `select reserve_offer_use($1, $2, 'b@x.in') as r`, [off.id, o2.id])).r,
+      'used_up',
+    );
+    // first buyer's payment fails → the use is released and the second buyer can take it
+    await db.query(`select settle_offer_use($1, false)`, [o1.id]);
+    assert.equal((await one(db, `select reserve_offer_use($1, $2, 'b@x.in') as r`, [off.id, o2.id])).r, null);
+    await db.query(`select settle_offer_use($1, true)`, [o2.id]);
+    const u = await one(db, `select count(*)::int as n from offer_redemptions where status = 'used'`);
+    assert.equal(u.n, 1);
+  });
+
+  await run('expired and not-started codes are refused with the right reason (FR-OF-08)', async () => {
+    const exp = await one(
+      db,
+      `insert into offers (name, code, kind, value, starts_at, ends_at)
+       values ('Old', 'OLDCODE', 'flat', 5000, now() - interval '2 days', now() - interval '1 day') returning id`,
+    );
+    const fut = await one(
+      db,
+      `insert into offers (name, code, kind, value, starts_at)
+       values ('Soon', 'SOONCODE', 'flat', 5000, now() + interval '1 day') returning id`,
+    );
+    const o = await one(
+      db,
+      `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+       values ('c', '9876543210', 'c@x.in', '{}', 100, 100) returning id`,
+    );
+    assert.equal(
+      (await one(db, `select reserve_offer_use($1, $2, 'c@x.in') as r`, [exp.id, o.id])).r,
+      'expired',
+    );
+    assert.equal(
+      (await one(db, `select reserve_offer_use($1, $2, 'c@x.in') as r`, [fut.id, o.id])).r,
+      'not_started',
+    );
+  });
 }

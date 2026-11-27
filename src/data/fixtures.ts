@@ -14,8 +14,8 @@ const ph = (slug: string, title: string) => [
   },
 ];
 
-const lotus = { slug: 'lotus', name: 'Lotus' };
-const celestial = { slug: 'celestial', name: 'Celestial' };
+const lotus = { id: 'series-lotus', slug: 'lotus', name: 'Lotus' };
+const celestial = { id: 'series-celestial', slug: 'celestial', name: 'Celestial' };
 
 const prints = (slug: string) => [
   {

@@ -24,6 +24,7 @@ export interface Variant {
 }
 
 export interface Series {
+  id: string;
   slug: string;
   name: string;
 }
@@ -46,6 +47,8 @@ export interface Artwork {
   storyHtml: string | null;
   dominantColours: string[];
   series: Series | null;
+  /** gift collections this artwork belongs to (for offer scope); empty when unknown */
+  collectionIds?: string[];
   featured: boolean;
   seoTitle: string | null;
   seoDescription: string | null;

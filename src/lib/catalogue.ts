@@ -25,7 +25,7 @@ export const usingFixtures = () => db() === null;
 const ARTWORK_SELECT = `
   id, slug, title, type, status, year, medium, surface, width_cm, height_cm, framed, hours_taken,
   pen_size, stroke_count, story, dominant_colours, featured, seo_title, seo_description, first_published_at,
-  series:series_id ( slug, name ),
+  series:series_id ( id, slug, name ),
   artwork_images ( cloudinary_public_id, alt, kind, width, height, sort_order ),
   variants ( id, label, price_paise, stock, size_band, is_original, sort_order )
 `;
@@ -51,7 +51,7 @@ interface Row {
   seo_title: string | null;
   seo_description: string | null;
   first_published_at: string | null;
-  series: { slug: string; name: string } | null;
+  series: { id: string; slug: string; name: string } | null;
   artwork_images: {
     cloudinary_public_id: string;
     alt: string;

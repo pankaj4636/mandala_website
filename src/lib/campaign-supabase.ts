@@ -125,3 +125,27 @@ export function createCampaignRepo(db: SupabaseClient, cloudName: string): Campa
     },
   };
 }
+
+import type { WelcomeRepo } from './welcome-service';
+
+export function createWelcomeRepo(db: SupabaseClient): WelcomeRepo {
+  return {
+    async claim(limit, percent) {
+      const rows = must(await db.rpc('claim_welcome', { p_limit: limit, p_percent: percent }), 'welcome') as {
+        subscriber_id: string;
+        email: string;
+        code: string;
+        ends_at: string;
+      }[];
+      return rows.map((r) => ({
+        subscriberId: r.subscriber_id,
+        email: r.email,
+        code: r.code,
+        endsAt: r.ends_at,
+      }));
+    },
+    async unclaim(subscriberId, code) {
+      await db.rpc('unclaim_welcome', { p_subscriber: subscriberId, p_code: code });
+    },
+  };
+}

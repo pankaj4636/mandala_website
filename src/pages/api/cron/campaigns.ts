@@ -16,11 +16,15 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
 } from 'astro:env/server';
 import { runDueCampaign } from '@/lib/campaign-service';
-import { createCampaignRepo } from '@/lib/campaign-supabase';
+import { createCampaignRepo, createWelcomeRepo } from '@/lib/campaign-supabase';
 import { isCronAuthorised } from '@/lib/cron-auth';
 import { createResendSender } from '@/lib/resend';
+import { sendWelcomes } from '@/lib/welcome-service';
 
 export const prerender = false;
+
+const ARTIST_STORY =
+  'Every mandala here is drawn by hand, one pen stroke at a time, and can take many days. Thank you for being part of the story.';
 
 /** POST /api/cron/campaigns: sends the next batch of the next due campaign (FR-EM-01). Called every 5 minutes. */
 export const POST: APIRoute = async ({ request, site }) => {
@@ -43,6 +47,16 @@ export const POST: APIRoute = async ({ request, site }) => {
   });
   const send = createResendSender(RESEND_API_KEY, EMAIL_FROM, PUBLIC_CONTACT_EMAIL);
   try {
+    const siteUrl = (site ?? new URL('https://example.com')).toString().replace(/\/$/, '');
+    const welcomes = await sendWelcomes(createWelcomeRepo(db), send, {
+      siteName: PUBLIC_SITE_NAME,
+      siteUrl,
+      whatsapp: PUBLIC_WHATSAPP_NUMBER,
+      postalAddress,
+      tokenSecret,
+      campaignId: 'welcome',
+      artistStory: ARTIST_STORY,
+    });
     const result = await runDueCampaign(
       createCampaignRepo(db, PUBLIC_CLOUDINARY_CLOUD_NAME ?? ''),
       send,
@@ -55,7 +69,7 @@ export const POST: APIRoute = async ({ request, site }) => {
         campaignId,
       }),
     );
-    return Response.json(result);
+    return Response.json({ ...result, welcomes });
   } catch (e) {
     console.error('campaign run failed', e instanceof Error ? e.message : e);
     return new Response('error', { status: 500 });

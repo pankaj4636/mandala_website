@@ -141,3 +141,66 @@ ${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
 /** FR-EM-14: Gmail clips messages over about 102 KB, so stay safely under 100 KB. */
 export const MAX_EMAIL_BYTES = 100 * 1024;
 export const emailBytes = (e: Email): number => new TextEncoder().encode(e.html).length;
+
+export interface WelcomeInfo {
+  code: string;
+  percent: number;
+  /** ISO date the code stops working */
+  endsAt: string;
+}
+
+/** Welcome email with the artist's story and the single-use code (FR-EM-11, FR-OF-10). */
+export async function welcomeEmail(
+  w: WelcomeInfo,
+  r: Recipient,
+  ctx: MarketingCtx & { artistStory: string },
+): Promise<Email> {
+  const links = await unsubscribeLinks(ctx, r.subscriberId);
+  const until = new Date(w.endsAt).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+  const shop = utm(`${base(ctx.siteUrl)}/collection`, ctx.campaignId, 'welcome');
+  const lead = `Thank you for joining. Here is ${w.percent}% off your first print order, valid until ${until}.`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#faf7f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f2"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:Helvetica,Arial,sans-serif;color:#2b2622">
+<tr><td style="padding:0 24px"><p style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#8a6a2a;margin:0">${escapeHtml(ctx.siteName)}</p>
+<h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:normal;margin:12px 0 16px">Welcome</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 20px">${escapeHtml(lead)}</p>
+<p style="margin:0 0 20px;padding:16px;border:1px dashed #8a6a2a;text-align:center;font-size:22px;letter-spacing:2px;font-family:Georgia,serif">${escapeHtml(w.code)}</p>
+<p style="font-size:14px;color:#6b625a;margin:0 0 24px">One use only, on prints. Enter it at checkout.</p>
+<p style="font-size:16px;line-height:1.7;margin:0 0 24px">${escapeHtml(ctx.artistStory)}</p>
+<p style="margin:0 0 28px"><a href="${escapeHtml(shop)}" style="background:#2b2622;color:#faf7f2;padding:12px 24px;text-decoration:none;display:inline-block">Browse the collection</a></p></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#6b625a">
+You are receiving this because you signed up on our website.<br>
+<a href="${escapeHtml(links.preferences)}" style="color:#6b625a">Email preferences</a> · <a href="${escapeHtml(links.unsubscribe)}" style="color:#6b625a">Unsubscribe</a><br>
+${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [
+    'Welcome',
+    '',
+    lead,
+    `Your code: ${w.code} (one use only, on prints)`,
+    '',
+    ctx.artistStory,
+    '',
+    `Browse the collection: ${shop}`,
+    '',
+    `Email preferences: ${links.preferences}`,
+    `Unsubscribe: ${links.unsubscribe}`,
+    `${ctx.siteName} · ${ctx.postalAddress}`,
+  ].join('\n');
+  return {
+    to: r.email,
+    subject: `Welcome to ${ctx.siteName}: ${w.percent}% off your first print`,
+    html,
+    text,
+    headers: {
+      'List-Unsubscribe': `<${links.unsubscribe}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
+}

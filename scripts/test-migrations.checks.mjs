@@ -415,6 +415,39 @@ export default async function checks(db) {
     assert.equal(done.sent_count, 1);
     assert.equal((await one(db, `select (claim_due_campaign()).id as id`)).id, null); // the future one is not due
   });
+  await run(
+    'welcome codes: one single-use print code per confirmed subscriber, never twice (FR-EM-11, FR-OF-10)',
+    async () => {
+      await db.query(`delete from email_subscribers`);
+      await db.query(
+        `insert into email_subscribers (email, verified_at, offers, consent_at, consent_source)
+       values ('w1@x.in', now(), true, now(), 't'), ('w2@x.in', null, true, now(), 't'), ('w3@x.in', now(), false, null, null)`,
+      );
+      const got = await db.query(`select * from claim_welcome(10, 5)`);
+      assert.equal(got.rows.length, 1); // unverified and non-opted-in people are skipped
+      assert.equal(got.rows[0].email, 'w1@x.in');
+      const o = await one(
+        db,
+        `select kind, value, scope, max_uses, include_originals, ends_at > now() + interval '29 days' as month from offers where code = $1`,
+        [got.rows[0].code],
+      );
+      assert.deepEqual(o, {
+        kind: 'percent',
+        value: 5,
+        scope: 'prints',
+        max_uses: 1,
+        include_originals: false,
+        month: true,
+      });
+      assert.equal((await db.query(`select * from claim_welcome(10, 5)`)).rows.length, 0);
+      await db.query(`select unclaim_welcome($1, $2)`, [got.rows[0].subscriber_id, got.rows[0].code]);
+      assert.equal(
+        (await one(db, `select active from offers where code = $1`, [got.rows[0].code])).active,
+        false,
+      );
+      assert.equal((await db.query(`select * from claim_welcome(10, 5)`)).rows.length, 1);
+    },
+  );
   await run('the public offers view shows only live, badged, automatic offers (FR-OF-09)', async () => {
     const ins = (name, extra) =>
       db.query(

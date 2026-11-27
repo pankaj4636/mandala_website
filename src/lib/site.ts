@@ -2,6 +2,9 @@
 export const SITE = {
   name: 'Mandala Art', // TODO: artist's brand name
   artistName: 'The Artist', // TODO: artist's name
+  /** registered business name and postal address, shown in policies and email footers (open item §10.3) */
+  legalName: 'Mandala Art', // TODO: legal / trading name
+  postalAddress: 'Address to be added', // TODO: postal address for policies and invoices
   tagline: 'Hand-drawn mandalas, one line at a time',
   description:
     'Handmade mandala art from India — one-of-one originals, museum-grade prints and custom commissions, drawn by hand and shipped across India.',

@@ -5,7 +5,19 @@ import { buildSitemapXml, type SitemapEntry } from '@/lib/sitemap';
 export const prerender = true;
 
 /** Only routes that exist are listed; add new public pages here as they ship. */
-const STATIC_ROUTES = ['/', '/collection', '/originals', '/prints', '/about'];
+const STATIC_ROUTES = [
+  '/',
+  '/collection',
+  '/originals',
+  '/prints',
+  '/about',
+  '/contact',
+  '/commissions',
+  '/policies/shipping',
+  '/policies/returns',
+  '/policies/privacy',
+  '/policies/terms',
+];
 
 export const GET: APIRoute = async ({ site }) => {
   const base = site ?? new URL('https://example.com');

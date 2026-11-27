@@ -397,4 +397,39 @@ export default async function checks(db) {
     await assert.rejects(db.query(`select code from public_offers`));
     await assert.rejects(db.query(`select * from offers`));
   });
+  await run(
+    'signing in creates the customer once and links earlier guest orders by verified email (FR-AC-02)',
+    async () => {
+      const u = await one(db, `insert into auth.users (email) values ('Asha@X.in') returning id`);
+      const other = await one(db, `insert into auth.users (email) values ('other@x.in') returning id`);
+      const mk = (mail) =>
+        db.query(
+          `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+         values ('A', '9876543210', $1, '{}', 100, 100)`,
+          [mail],
+        );
+      await mk('asha@x.in');
+      await mk('someone-else@x.in');
+      await as('authenticated', u.id);
+      const a = await one(db, `select ensure_customer() as id`);
+      const b = await one(db, `select ensure_customer() as id`);
+      assert.equal(a.id, b.id);
+      assert.equal(
+        (await one(db, `select count(*)::int as n from customers where auth_user_id = $1`, [u.id])).n,
+        1,
+      );
+      assert.equal((await one(db, `select count(*)::int as n from orders`)).n, 1); // RLS: only their own, now linked
+      await db.exec('reset role');
+      assert.equal((await one(db, `select count(*)::int as n from orders where customer_id is null`)).n, 1);
+      // a second user cannot pick up the first user's orders
+      await as('authenticated', other.id);
+      await db.query(`select ensure_customer()`);
+      assert.equal((await one(db, `select count(*)::int as n from orders`)).n, 0);
+    },
+  );
+
+  await run('ensure_customer needs a signed-in user and is closed to anon', async () => {
+    await as('anon');
+    await assert.rejects(db.query(`select ensure_customer()`));
+  });
 }

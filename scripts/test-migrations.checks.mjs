@@ -432,4 +432,42 @@ export default async function checks(db) {
     await as('anon');
     await assert.rejects(db.query(`select ensure_customer()`));
   });
+  await run(
+    'account deletion hides the account at once, then purges personal data but keeps orders (FR-AC-09)',
+    async () => {
+      const u = await one(db, `insert into auth.users (email) values ('gone@x.in') returning id`);
+      await as('authenticated', u.id);
+      const c = await one(db, `select ensure_customer() as id`);
+      await db.query(
+        `insert into addresses (customer_id, name, phone, line1, city, state, pincode) values ($1, 'G', '9876543210', 'x', 'y', 'z', '411001')`,
+        [c.id],
+      );
+      await db.exec('reset role');
+      await db.query(
+        `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise, customer_id)
+       values ('G', '9876543210', 'gone@x.in', '{}', 100, 100, $1)`,
+        [c.id],
+      );
+      await as('authenticated', u.id);
+      await db.query(`select request_account_deletion()`);
+      assert.equal((await one(db, `select count(*)::int as n from addresses`)).n, 0); // hidden at once
+      await db.exec('reset role');
+      assert.equal((await one(db, `select purge_deleted_customers(24) as n`)).n, 0); // too soon
+      await db.query(`update customers set deleted_at = now() - interval '2 days' where id = $1`, [c.id]);
+      assert.equal((await one(db, `select purge_deleted_customers(24) as n`)).n, 1);
+      assert.equal((await one(db, `select count(*)::int as n from customers where id = $1`, [c.id])).n, 0);
+      assert.equal((await one(db, `select count(*)::int as n from addresses`)).n, 0);
+      assert.equal((await one(db, `select count(*)::int as n from auth.users where id = $1`, [u.id])).n, 0);
+      const o = await one(db, `select customer_id from orders where email = 'gone@x.in'`);
+      assert.equal(o.customer_id, null); // the order survives, unlinked
+    },
+  );
+
+  await run('browser roles cannot purge accounts', async () => {
+    await as(
+      'authenticated',
+      (await one(db, `insert into auth.users (email) values ('p@x.in') returning id`)).id,
+    );
+    await assert.rejects(db.query(`select purge_deleted_customers(0)`));
+  });
 }

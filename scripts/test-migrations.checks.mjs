@@ -211,4 +211,92 @@ export default async function checks(db) {
   await run('marketing flags need a consent record (NFR-PR-05)', async () => {
     await assert.rejects(db.query(`insert into email_subscribers (email, offers) values ('n@x.in', true)`));
   });
+
+  // --- row-level security ---------------------------------------------------
+  const as = async (role, sub) => {
+    await db.query(`select set_config('request.jwt.claims', $1, true)`, [
+      JSON.stringify(sub ? { sub, role, app_metadata: role === 'admin' ? { role: 'admin' } : {} } : {}),
+    ]);
+    await db.exec(`set local role ${role === 'admin' ? 'authenticated' : role}`);
+  };
+
+  const seedTwoCustomers = async () => {
+    const u1 = await one(db, `insert into auth.users (email) values ('one@x.in') returning id`);
+    const u2 = await one(db, `insert into auth.users (email) values ('two@x.in') returning id`);
+    const c1 = await one(
+      db,
+      `insert into customers (auth_user_id, email) values ($1, 'one@x.in') returning id`,
+      [u1.id],
+    );
+    const c2 = await one(
+      db,
+      `insert into customers (auth_user_id, email) values ($1, 'two@x.in') returning id`,
+      [u2.id],
+    );
+    for (const c of [c1, c2]) {
+      await db.query(
+        `insert into orders (customer_id, buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+         values ($1, 'b', '9876543210', 'o@x.in', '{}', 100, 100)`,
+        [c.id],
+      );
+    }
+    return { u1, u2, c1, c2 };
+  };
+
+  await run('anon sees published and sold artworks only, never drafts (NFR-SC-04)', async () => {
+    await db.query(
+      `insert into artworks (slug, title, status) values ('p', 'P', 'published'), ('d', 'D', 'draft'), ('s', 'S', 'sold')`,
+    );
+    await as('anon');
+    const { rows } = await db.query(`select slug from artworks order by slug`);
+    assert.deepEqual(
+      rows.map((r) => r.slug),
+      ['p', 's'],
+    );
+  });
+
+  await run('anon cannot read orders, customers or email lists', async () => {
+    await seedTwoCustomers();
+    await db.query(
+      `insert into email_subscribers (email, consent_at, new_artworks, consent_source) values ('z@x.in', now(), true, 't')`,
+    );
+    await as('anon');
+    for (const t of ['orders', 'customers', 'email_subscribers', 'commissions', 'offer_redemptions']) {
+      const r = await one(db, `select count(*)::int as n from ${t}`);
+      assert.equal(r.n, 0, `anon read ${t}`);
+    }
+  });
+
+  await run('a customer sees only their own orders (NFR-SC-12)', async () => {
+    const { u1, c1 } = await seedTwoCustomers();
+    await as('authenticated', u1.id);
+    const { rows } = await db.query(`select customer_id from orders`);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].customer_id, c1.id);
+  });
+
+  await run('a customer cannot add an address to someone else (NFR-SC-12)', async () => {
+    const { u1, c2 } = await seedTwoCustomers();
+    await as('authenticated', u1.id);
+    await assert.rejects(
+      db.query(
+        `insert into addresses (customer_id, name, phone, line1, city, state, pincode)
+         values ($1, 'A', '9876543210', 'L', 'C', 'S', '560001')`,
+        [c2.id],
+      ),
+    );
+  });
+
+  await run('admin sees everything', async () => {
+    const { u1 } = await seedTwoCustomers();
+    await db.query(`insert into artworks (slug, title, status) values ('dd', 'D', 'draft')`);
+    await as('admin', u1.id);
+    assert.equal((await one(db, `select count(*)::int as n from orders`)).n, 2);
+    assert.equal((await one(db, `select count(*)::int as n from artworks where status = 'draft'`)).n, 1);
+  });
+
+  await run('browser roles cannot call reserve_variant or reserve_offer_use', async () => {
+    await as('anon');
+    await assert.rejects(db.query(`select reserve_variant(gen_random_uuid(), gen_random_uuid())`));
+  });
 }

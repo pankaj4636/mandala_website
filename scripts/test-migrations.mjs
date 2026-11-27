@@ -29,6 +29,11 @@ const SUPABASE_STUBS = `
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text,
     name text, owner uuid);
   alter table storage.objects enable row level security;
+  grant usage on schema public to anon, authenticated, service_role;
+  grant usage on schema auth to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 `;
 
 await db.exec(SUPABASE_STUBS);

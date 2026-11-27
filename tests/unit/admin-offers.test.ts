@@ -98,13 +98,13 @@ describe('generateCodes', () => {
   it('makes the requested number of unique, readable codes with the prefix', () => {
     const codes = generateCodes(25, 'thanks');
     expect(new Set(codes).size).toBe(25);
-    for (const c of codes) expect(c).toMatch(/^THANKS-[A-HJKMNP-Z2-9]{6}$/);
+    for (const c of codes) expect(c).toMatch(/^THANKS-[A-HJKMNP-Z2-9]{8}$/);
   });
   it('limits the batch size, strips bad prefix characters and retries on collisions', () => {
     expect(generateCodes(9999, '')).toHaveLength(200);
     expect(generateCodes(1, 'a b!')[0]).toMatch(/^AB-/);
     let n = 0;
-    const same = () => new Uint8Array(6).fill(n++ < 2 ? 1 : n);
+    const same = () => new Uint8Array(8).fill(n++ < 2 ? 1 : n);
     expect(generateCodes(2, '', same)).toHaveLength(2);
   });
 });

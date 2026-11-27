@@ -148,7 +148,7 @@ export function generateCodes(
     .slice(0, 12);
   const out = new Set<string>();
   while (out.size < n) {
-    const bytes = random(6);
+    const bytes = random(8); // 8 characters from 31 symbols: not guessable (NFR-SC-13)
     const body = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
     out.add(p ? `${p}-${body}` : body);
   }

@@ -1,0 +1,41 @@
+/*
+ * Design tokens — SRS §9 "Design system".
+ * Ivory, ink and antique gold; the artwork supplies all the colour.
+ * Exposed as Tailwind theme variables so utilities like `bg-ivory`,
+ * `text-ink`, `font-heading` work, and as plain CSS variables everywhere else.
+ */
+@theme {
+  /* colour */
+  --color-ivory: #faf7f2; /* page background */
+  --color-surface: #ffffff; /* cards, modals */
+  --color-ink: #1c1a17; /* headings, body text */
+  --color-muted: #6b655c; /* captions, metadata */
+  --color-gold: #b08a3e; /* accent lines, loader strokes — never body text */
+  --color-accent: #5b2a3a; /* primary buttons (≥ 4.5:1 on ivory) */
+  --color-hairline: #e7e0d4; /* borders, dividers */
+  --color-success: #2f5d3a;
+  --color-danger: #8a2c2c;
+
+  /* typography */
+  --font-heading: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* spacing — 4 px base scale: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128 */
+  --spacing: 4px;
+
+  /* corners — 2 px on images, pill buttons */
+  --radius-image: 2px;
+  --radius-pill: 999px;
+
+  /* motion — slow and calm, 300–600 ms ease-out, none faster than 150 ms */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 300ms;
+  --duration-slow: 600ms;
+
+  /* layout */
+  --breakpoint-sm: 430px;
+  --breakpoint-lg: 1280px;
+  --container-prose: 40rem;
+  --container-page: 80rem;
+}

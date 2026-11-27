@@ -172,4 +172,43 @@ export default async function checks(db) {
       'not_started',
     );
   });
+
+  await run(
+    'first publish schedules one campaign; publishes in the window are combined (FR-EM-01, 05)',
+    async () => {
+      await db.query(`insert into artworks (slug, title, status) values ('e-1', 'Lotus', 'published')`);
+      await db.query(`insert into artworks (slug, title, status) values ('e-2', 'Sun', 'draft')`);
+      await db.query(`update artworks set status = 'published' where slug = 'e-2'`);
+      await db.query(`update artworks set title = 'Sun II' where slug = 'e-2'`); // later edit: no new campaign
+      const { rows } = await db.query(
+        `select subject, cardinality(artwork_ids) as n, scheduled_for > now() + interval '29 minutes' as delayed
+       from email_campaigns`,
+      );
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].n, 2);
+      assert.equal(rows[0].subject, '2 new mandalas');
+      assert.equal(rows[0].delayed, true);
+    },
+  );
+
+  await run('unsubscribed and suppressed people drop out of the audience (FR-EM-02, NFR-PR-06)', async () => {
+    await db.query(
+      `insert into email_subscribers (email, verified_at, new_artworks, consent_at, consent_source)
+       values ('in@x.in', now(), true, now(), 'test'), ('out@x.in', now(), true, now(), 'test'),
+              ('bounce@x.in', now(), true, now(), 'test'), ('unverified@x.in', null, true, now(), 'test')`,
+    );
+    await db.query(`update email_subscribers set unsubscribed_at = now() where email = 'out@x.in'`);
+    await db.query(`update email_subscribers set suppressed_reason = 'bounce' where email = 'bounce@x.in'`);
+    const { rows } = await db.query(`select email from email_audience where new_artworks order by email`);
+    assert.deepEqual(
+      rows.map((r) => r.email),
+      ['in@x.in'],
+    );
+    const out = await one(db, `select new_artworks from email_subscribers where email = 'out@x.in'`);
+    assert.equal(out.new_artworks, false);
+  });
+
+  await run('marketing flags need a consent record (NFR-PR-05)', async () => {
+    await assert.rejects(db.query(`insert into email_subscribers (email, offers) values ('n@x.in', true)`));
+  });
 }

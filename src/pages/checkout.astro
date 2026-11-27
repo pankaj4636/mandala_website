@@ -1,0 +1,22 @@
+---
+/** /checkout (FR-CO-04). Static shell with a form island; the server re-prices and reserves stock. Not indexed. */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import CheckoutForm from '@/components/cart/CheckoutForm';
+import { getSettings } from '@/lib/catalogue';
+
+const settings = await getSettings();
+---
+
+<SiteLayout
+  title="Checkout"
+  description="Enter your delivery details."
+  noindex
+  whatsapp={{ page: 'general', path: '/checkout' }}
+>
+  <section class="container-page py-10 lg:py-14">
+    <h1 class="text-4xl sm:text-5xl">Checkout</h1>
+    <div class="mt-8">
+      <CheckoutForm client:load shipping={settings.shipping} />
+    </div>
+  </section>
+</SiteLayout>

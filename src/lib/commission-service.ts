@@ -144,7 +144,7 @@ export async function submitCommission(
   deps: {
     repo: CommissionRepo;
     verifyHuman: (token: unknown) => Promise<boolean>;
-    send: (e: Email & { replyTo: string }) => Promise<void>;
+    send: (e: Email & { replyTo: string }) => Promise<unknown>;
     artistEmail: string;
     whatsappNumber: string;
     /** e.g. https://res.cloudinary.com/<cloud>/ */

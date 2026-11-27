@@ -87,7 +87,7 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
   shipping email and CSV, commissions, artwork editor with Cloudinary uploads, offers and single-use codes,
   settings, email campaign report, review moderation) and the debounced rebuild hook.
   Admin setup: run `supabase/make-admin.sql`, set the 7-day session limit, set `DEPLOY_HOOK_URL`.
-  Still to do: customer list, offer campaigns to a segment (FR-EM-10), Razorpay payment link for
+  Open/click tracking is wired (set the Resend webhook to include delivered, opened, clicked, bounced, complained). Still to do: customer list, offer campaigns to a segment (FR-EM-10), Razorpay payment link for
   commissions (FR-CM-06), abandoned-cart reminder (FR-EM-12), open/click tracking into the campaign
   report (needs the Resend message id stored per send), wall preview, commission history in the account.
 - [ ] Week 8 — Hardening and launch

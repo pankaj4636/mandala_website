@@ -1,7 +1,8 @@
 /** Resend sender (REST, Workers-safe). A failed send throws; callers decide whether that matters. */
 import type { Email } from './order-emails';
 
-export type SendEmail = (e: Email & { replyTo?: string }) => Promise<void>;
+/** resolves to Resend's message id when it gives one, so sends can be matched to delivery events */
+export type SendEmail = (e: Email & { replyTo?: string }) => Promise<string | undefined>;
 
 export function createResendSender(
   apiKey: string,
@@ -24,5 +25,7 @@ export function createResendSender(
       }),
     });
     if (!res.ok) throw new Error(`Resend ${res.status}`);
+    const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+    return typeof body?.id === 'string' ? body.id : undefined;
   };
 }

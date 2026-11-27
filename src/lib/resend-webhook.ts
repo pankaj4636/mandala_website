@@ -44,19 +44,37 @@ export async function verifySvix(
 }
 
 export type MailEvent =
-  { kind: 'suppress'; email: string; reason: 'bounce' | 'complaint' } | { kind: 'ignore' };
+  | { kind: 'suppress'; email: string; reason: 'bounce' | 'complaint'; messageId: string | null }
+  | { kind: 'track'; messageId: string; event: 'delivered' | 'opened' | 'clicked' }
+  | { kind: 'ignore' };
 
-/** Only hard bounces and complaints suppress; a temporary delay or a soft bounce must not. */
+/**
+ * Hard bounces and complaints suppress the address (a temporary delay or soft bounce must not).
+ * Delivered, opened and clicked events are tracked against the send by Resend's message id (FR-EM-09).
+ */
 export function parseMailEvent(body: unknown): MailEvent {
   if (typeof body !== 'object' || body === null) return { kind: 'ignore' };
-  const b = body as { type?: unknown; data?: { to?: unknown; bounce?: { type?: unknown } } };
+  const b = body as {
+    type?: unknown;
+    data?: { to?: unknown; email_id?: unknown; bounce?: { type?: unknown } };
+  };
   const to =
     Array.isArray(b.data?.to) && typeof b.data.to[0] === 'string' ? b.data.to[0].trim().toLowerCase() : null;
+  const messageId = typeof b.data?.email_id === 'string' ? b.data.email_id : null;
   if (!to) return { kind: 'ignore' };
-  if (b.type === 'email.complained') return { kind: 'suppress', email: to, reason: 'complaint' };
+  if (b.type === 'email.complained') return { kind: 'suppress', email: to, reason: 'complaint', messageId };
   if (b.type === 'email.bounced') {
     const t = typeof b.data?.bounce?.type === 'string' ? b.data.bounce.type.toLowerCase() : 'permanent';
-    return t === 'transient' ? { kind: 'ignore' } : { kind: 'suppress', email: to, reason: 'bounce' };
+    return t === 'transient'
+      ? { kind: 'ignore' }
+      : { kind: 'suppress', email: to, reason: 'bounce', messageId };
   }
+  const tracked = {
+    'email.delivered': 'delivered',
+    'email.opened': 'opened',
+    'email.clicked': 'clicked',
+  } as const;
+  const event = typeof b.type === 'string' ? tracked[b.type as keyof typeof tracked] : undefined;
+  if (event && messageId) return { kind: 'track', messageId, event };
   return { kind: 'ignore' };
 }

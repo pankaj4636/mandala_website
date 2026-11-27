@@ -96,11 +96,11 @@ export function createCampaignRepo(db: SupabaseClient, cloudName: string): Campa
         'begin',
       ) as boolean;
     },
-    async markSent(campaignId, subscriberId) {
+    async markSent(campaignId, subscriberId, messageId) {
       must(
         await db
           .from('email_sends')
-          .update({ status: 'sent' })
+          .update({ status: 'sent', provider_message_id: messageId })
           .eq('campaign_id', campaignId)
           .eq('subscriber_id', subscriberId)
           .select('id'),

@@ -39,7 +39,7 @@ export async function submitContact(
   input: ContactInput,
   deps: {
     verifyHuman: (token: unknown) => Promise<boolean>;
-    send: (e: Email & { replyTo: string }) => Promise<void>;
+    send: (e: Email & { replyTo: string }) => Promise<unknown>;
     artistEmail: string;
   },
 ): Promise<ContactResult> {

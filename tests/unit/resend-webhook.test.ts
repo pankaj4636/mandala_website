@@ -35,12 +35,30 @@ describe('verifySvix', () => {
   });
 });
 
+describe('parseMailEvent tracking', () => {
+  it('tracks delivered, opened and clicked by message id', () => {
+    for (const e of ['delivered', 'opened', 'clicked'])
+      expect(parseMailEvent({ type: `email.${e}`, data: { to: ['a@x.in'], email_id: 'm1' } })).toEqual({
+        kind: 'track',
+        messageId: 'm1',
+        event: e,
+      });
+    expect(parseMailEvent({ type: 'email.opened', data: { to: ['a@x.in'] } })).toEqual({ kind: 'ignore' });
+  });
+  it('carries the message id on a bounce', () => {
+    expect(parseMailEvent({ type: 'email.bounced', data: { to: ['a@x.in'], email_id: 'm2' } })).toMatchObject(
+      { messageId: 'm2' },
+    );
+  });
+});
+
 describe('parseMailEvent', () => {
   it('suppresses on complaints and permanent bounces, lower-casing the address', () => {
     expect(parseMailEvent({ type: 'email.complained', data: { to: ['A@X.in'] } })).toEqual({
       kind: 'suppress',
       email: 'a@x.in',
       reason: 'complaint',
+      messageId: null,
     });
     expect(
       parseMailEvent({ type: 'email.bounced', data: { to: ['a@x.in'], bounce: { type: 'Permanent' } } }),

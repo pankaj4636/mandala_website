@@ -497,6 +497,36 @@ export default async function checks(db) {
       assert.equal((await db.query(`select * from claim_stock_alerts(10)`)).rows.length, 1);
     },
   );
+  await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
+    await db.query(`delete from email_campaigns`);
+    await db.query(`delete from email_subscribers`);
+    const sub = await one(
+      db,
+      `insert into email_subscribers (email, verified_at, new_artworks, consent_at, consent_source) values ('ev@x.in', now(), true, now(), 't') returning id`,
+    );
+    const camp = await one(
+      db,
+      `insert into email_campaigns (kind, subject, scheduled_for) values ('new_artwork', 'x', now()) returning id`,
+    );
+    await db.query(
+      `insert into email_sends (campaign_id, subscriber_id, provider_message_id, status) values ($1, $2, 'msg-1', 'sent')`,
+      [camp.id, sub.id],
+    );
+    const ev = async (e) => (await one(db, `select record_email_event('msg-1', $1) as ok`, [e])).ok;
+    const counts = () =>
+      one(db, `select delivered_count d, open_count o, click_count c from email_campaigns where id = $1`, [
+        camp.id,
+      ]);
+    assert.equal(await ev('opened'), true); // an open implies it was delivered
+    assert.deepEqual(await counts(), { d: 1, o: 1, c: 0 });
+    assert.equal(await ev('opened'), false); // repeats change nothing
+    assert.equal(await ev('delivered'), false); // late, out-of-order event
+    assert.equal(await ev('clicked'), true);
+    assert.deepEqual(await counts(), { d: 1, o: 1, c: 1 });
+    assert.equal(await ev('bounced'), true);
+    assert.equal(await ev('clicked'), false); // terminal
+    assert.equal(await one(db, `select record_email_event('nope', 'opened') as ok`).then((r) => r.ok), false);
+  });
   await run('the public offers view shows only live, badged, automatic offers (FR-OF-09)', async () => {
     const ins = (name, extra) =>
       db.query(

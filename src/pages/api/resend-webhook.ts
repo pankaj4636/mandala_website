@@ -27,10 +27,22 @@ export const POST: APIRoute = async ({ request }) => {
   } catch {
     return new Response('bad body', { status: 400 });
   }
-  if (event.kind === 'suppress') {
-    const db = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { persistSession: false },
+  const db = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
+  });
+  if (event.kind === 'track') {
+    const { error } = await db.rpc('record_email_event', {
+      p_message_id: event.messageId,
+      p_event: event.event,
     });
+    if (error) return new Response('error', { status: 500 });
+  }
+  if (event.kind === 'suppress') {
+    if (event.messageId)
+      await db.rpc('record_email_event', {
+        p_message_id: event.messageId,
+        p_event: event.reason === 'bounce' ? 'bounced' : 'complained',
+      });
     const { error } = await db
       .from('email_subscribers')
       .update({ suppressed_reason: event.reason })

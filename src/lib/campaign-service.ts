@@ -20,7 +20,7 @@ export interface CampaignRepo {
   pending(campaignId: string, limit: number): Promise<{ subscriberId: string; email: string }[]>;
   /** false when this person already has a send row for the campaign */
   begin(campaignId: string, subscriberId: string): Promise<boolean>;
-  markSent(campaignId: string, subscriberId: string): Promise<void>;
+  markSent(campaignId: string, subscriberId: string, messageId: string | null): Promise<void>;
   markFailed(campaignId: string, subscriberId: string, error: string): Promise<void>;
   finish(campaignId: string): Promise<void>;
   cancel(campaignId: string): Promise<void>;
@@ -57,8 +57,8 @@ export async function runDueCampaign(
     if (!(await repo.begin(c.id, p.subscriberId))) continue;
     try {
       const email = await newArtworkEmail(artworks, { subscriberId: p.subscriberId, email: p.email }, ctx);
-      await send({ ...email, subject: c.subject || newArtworkSubject(artworks) });
-      await repo.markSent(c.id, p.subscriberId);
+      const id = await send({ ...email, subject: c.subject || newArtworkSubject(artworks) });
+      await repo.markSent(c.id, p.subscriberId, typeof id === 'string' ? id : null);
       sent++;
     } catch (e) {
       await repo.markFailed(c.id, p.subscriberId, e instanceof Error ? e.message : 'send failed');

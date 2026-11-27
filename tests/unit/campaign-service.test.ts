@@ -64,6 +64,7 @@ describe('runDueCampaign', () => {
     expect(send.mock.calls[0]?.[0]).toMatchObject({ to: 'p0@x.in', subject: '1 new mandala' });
     expect(send.mock.calls[0]?.[0]?.headers?.['List-Unsubscribe']).toContain('/unsubscribe?t=');
     expect(r.finish).toHaveBeenCalledWith('c1');
+    expect(r.markSent).toHaveBeenCalledWith('c1', 's0', null);
   });
   it('sends only one batch per run and leaves the campaign open when more remain', async () => {
     const r = repo({ people: 5 });

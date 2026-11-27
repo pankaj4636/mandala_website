@@ -1,0 +1,20 @@
+name: Release stale holds
+# Cloudflare Pages/Workers from Astro has no scheduled handler, so a scheduled workflow calls the endpoint.
+# Needs repository secrets SITE_URL (https://yourdomain.com) and CRON_SECRET (same value as the site's CRON_SECRET).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CLEANUP_ENABLED == 'true' }}
+    steps:
+      - name: Call cleanup endpoint
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" "${SITE_URL}/api/cron/cleanup"

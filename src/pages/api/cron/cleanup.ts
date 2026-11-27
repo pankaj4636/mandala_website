@@ -1,0 +1,24 @@
+import type { APIRoute } from 'astro';
+import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { isCronAuthorised } from '@/lib/cron-auth';
+
+export const prerender = false;
+
+/** POST /api/cron/cleanup: frees expired holds and cancels abandoned unpaid orders (FR-CO-06). Called every 5 minutes. */
+export const POST: APIRoute = async ({ request }) => {
+  if (!isCronAuthorised(request.headers.get('authorization'), CRON_SECRET))
+    return new Response('unauthorised', { status: 401 });
+  if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY)
+    return new Response('not configured', { status: 503 });
+  const db = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
+  });
+  const { data, error } = await db.rpc('expire_stale_orders', { p_minutes: 60 });
+  if (error) {
+    console.error('cleanup failed', error.message);
+    return new Response('error', { status: 500 });
+  }
+  return Response.json({ cancelled: data });
+};

@@ -11,5 +11,5 @@
   },
   // Cron triggers (SRS §6.1): reservation cleanup every 5 min, nightly Razorpay reconciliation.
   // Enabled in the commerce phase once the handlers exist.
-  // "triggers": { "crons": ["*/5 * * * *", "30 20 * * *"] },
+  // Astro has no scheduled handler: .github/workflows/cleanup.yml calls /api/cron/cleanup every 5 minutes instead.
 }

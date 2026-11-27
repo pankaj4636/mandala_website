@@ -10,7 +10,8 @@
   --color-surface: #ffffff; /* cards, modals */
   --color-ink: #1c1a17; /* headings, body text */
   --color-muted: #6b655c; /* captions, metadata */
-  --color-gold: #b08a3e; /* accent lines, loader strokes — never body text */
+  --color-gold: #b08a3e; /* accent lines, loader strokes — never text (3.0:1 on ivory) */
+  --color-gold-text: #8a6a2a; /* gold for text: 4.7:1 on ivory, 5.0:1 on white (NFR-AC-01) */
   --color-accent: #5b2a3a; /* primary buttons (≥ 4.5:1 on ivory) */
   --color-hairline: #e7e0d4; /* borders, dividers */
   --color-success: #2f5d3a;

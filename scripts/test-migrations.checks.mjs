@@ -620,6 +620,24 @@ export default async function checks(db) {
       null,
     );
   });
+  await run(
+    'rate limits count atomically per key and window, and browsers cannot call them (NFR-SC-06)',
+    async () => {
+      const hit = async (k, limit) =>
+        (await one(db, `select rate_limit_hit($1, $2, 3600) as ok`, [k, limit])).ok;
+      assert.deepEqual(
+        [await hit('a', 2), await hit('a', 2), await hit('a', 2), await hit('a', 2)],
+        [true, true, false, false],
+      );
+      assert.equal(await hit('b', 2), true); // another key is unaffected
+      await db.query(
+        `insert into rate_limits (key, window_start, hits) values ('old', now() - interval '3 days', 1)`,
+      );
+      assert.ok((await one(db, `select purge_rate_limits() as n`)).n >= 1);
+      await as('anon');
+      await assert.rejects(db.query(`select rate_limit_hit('x', 1, 60)`));
+    },
+  );
   await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
     await db.query(`delete from email_campaigns`);
     await db.query(`delete from email_subscribers`);

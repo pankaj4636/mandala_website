@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import {
   PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -27,6 +28,8 @@ const json = (body: unknown, status = 200) =>
 
 /** POST /api/commission: saves a commission request and emails the artist (FR-CM-03, FR-CM-04). */
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const limited = await rateGuard('commission', clientAddress);
+  if (limited) return limited;
   if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !RESEND_API_KEY || !EMAIL_FROM)
     return json({ error: 'Requests are not switched on yet. Please message us on WhatsApp.' }, 503);
   const raw = await request.text();

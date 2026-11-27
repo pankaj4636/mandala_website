@@ -19,6 +19,8 @@ export const POST: APIRoute = async ({ request }) => {
   });
   const orders = await db.rpc('expire_stale_orders', { p_minutes: 60 });
   const accounts = await db.rpc('purge_deleted_customers', { p_hours: 24 });
+  // housekeeping only: a failure here must not mark the whole run failed
+  await db.rpc('purge_rate_limits');
   if (orders.error || accounts.error) {
     console.error('cleanup failed', orders.error?.message, accounts.error?.message);
     return new Response('error', { status: 500 });

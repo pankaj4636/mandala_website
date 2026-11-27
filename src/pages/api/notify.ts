@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
@@ -14,7 +15,9 @@ const json = (body: unknown, status = 200) =>
   });
 
 /** POST /api/notify: back-in-stock and similar-pieces requests (FR-AC-06). */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const limited = await rateGuard('notify', clientAddress);
+  if (limited) return limited;
   if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY)
     return json({ error: 'Alerts are not switched on yet. Message us on WhatsApp instead.' }, 503);
   const raw = await request.text();

@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { rateGuard } from '@/lib/rate-guard';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_RAZORPAY_KEY_ID, PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { RAZORPAY_KEY_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
@@ -14,7 +15,9 @@ const json = (body: unknown, status = 200) =>
   });
 
 /** POST /api/checkout: validates, re-prices, holds stock, creates the Razorpay order (FR-CO-04..07). */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const limited = await rateGuard('checkout', clientAddress);
+  if (limited) return limited;
   if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !PUBLIC_RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
     return json({ error: 'Online checkout is not switched on yet. Please order on WhatsApp.' }, 503);
   }

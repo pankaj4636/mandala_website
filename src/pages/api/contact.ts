@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { rateGuard } from '@/lib/rate-guard';
 import { PUBLIC_CONTACT_EMAIL } from 'astro:env/client';
 import { EMAIL_FROM, RESEND_API_KEY, TURNSTILE_SECRET_KEY } from 'astro:env/server';
 import { submitContact, type ContactInput } from '@/lib/contact-service';
@@ -15,6 +16,8 @@ const json = (body: unknown, status = 200) =>
 
 /** POST /api/contact: emails the artist (FR-CT-02). */
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const limited = await rateGuard('contact', clientAddress);
+  if (limited) return limited;
   if (!RESEND_API_KEY || !EMAIL_FROM)
     return json({ error: 'The form is not switched on yet. Please message us on WhatsApp.' }, 503);
   const raw = await request.text();

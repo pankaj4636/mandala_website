@@ -9,11 +9,22 @@ export default function DashboardTab({ db }: TabProps) {
   const [d, setD] = useState<Dashboard | null>(null);
   const [newRequests, setNewRequests] = useState(0);
   const [pendingReviews, setPendingReviews] = useState(0);
+  const [issues, setIssues] = useState<{ id: string; detail: string; detected_at: string }[]>([]);
+
+  async function resolve(id: string) {
+    const note = window.prompt('What did you do about it? (saved with the record)');
+    if (note === null) return;
+    const { error } = await db
+      .from('payment_mismatches')
+      .update({ resolved_at: new Date().toISOString(), resolved_note: note.trim().slice(0, 500) })
+      .eq('id', id);
+    if (!error) setIssues((list) => list.filter((i) => i.id !== id));
+  }
 
   useEffect(() => {
     void (async () => {
       const since = new Date(Date.now() - 62 * 86400_000).toISOString();
-      const [orders, commissions, reviews] = await Promise.all([
+      const [orders, commissions, reviews, mismatches] = await Promise.all([
         db
           .from('orders')
           .select('status,total_paise,created_at,order_items(title_snapshot,qty,price_paise)')
@@ -21,7 +32,14 @@ export default function DashboardTab({ db }: TabProps) {
           .limit(1000),
         db.from('commissions').select('id', { count: 'exact', head: true }).eq('status', 'new'),
         db.from('reviews').select('id', { count: 'exact', head: true }).eq('approved', false),
+        db
+          .from('payment_mismatches')
+          .select('id,detail,detected_at')
+          .is('resolved_at', null)
+          .order('detected_at', { ascending: false })
+          .limit(50),
       ]);
+      setIssues((mismatches.data ?? []) as typeof issues);
       type R = {
         status: string;
         total_paise: number;
@@ -70,6 +88,24 @@ export default function DashboardTab({ db }: TabProps) {
           <p class="text-2xl">{pendingReviews}</p>
         </div>
       </div>
+      {issues.length > 0 && (
+        <section class="rounded-image border border-[#a33a2a] p-4" role="alert">
+          <h2 class="text-xl">Payments to check ({issues.length})</h2>
+          <p class="text-sm text-muted">
+            The nightly check found payments and orders that do not agree. Nothing was changed automatically.
+          </p>
+          <ul class="mt-2 grid gap-2">
+            {issues.map((i) => (
+              <li key={i.id} class="flex flex-wrap items-start justify-between gap-2 text-sm">
+                <span>{i.detail}</span>
+                <button class="underline" onClick={() => void resolve(i.id)}>
+                  Mark resolved
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section>
         <h2 class="text-xl">Orders by status (last two months)</h2>
         <ul class="mt-2 flex flex-wrap gap-3 text-sm">

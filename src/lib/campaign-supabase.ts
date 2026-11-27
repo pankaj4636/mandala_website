@@ -287,3 +287,71 @@ export function createAbandonedRepo(db: SupabaseClient, cloudName: string): Aban
     loadArtworks: artworks.loadArtworks,
   };
 }
+
+import type { ReconcileDeps } from './reconcile-service';
+import type { OrderLite as ReconOrder } from './reconcile';
+
+interface ReconRow {
+  id: string;
+  number: string;
+  status: string;
+  total_paise: number;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+}
+const toRecon = (r: ReconRow): ReconOrder => ({
+  id: r.id,
+  number: r.number,
+  status: r.status,
+  totalPaise: r.total_paise,
+  razorpayOrderId: r.razorpay_order_id,
+  razorpayPaymentId: r.razorpay_payment_id,
+});
+const RECON_COLS = 'id,number,status,total_paise,razorpay_order_id,razorpay_payment_id';
+
+export function createReconcileStore(
+  db: SupabaseClient,
+): Pick<ReconcileDeps, 'ordersByRazorpayOrderIds' | 'paidOrdersSince' | 'saveMismatches'> {
+  return {
+    async ordersByRazorpayOrderIds(ids) {
+      const rows = must(
+        await db.from('orders').select(RECON_COLS).in('razorpay_order_id', ids),
+        'orders',
+      ) as unknown as ReconRow[];
+      return rows.map(toRecon);
+    },
+    async paidOrdersSince(since, until) {
+      const rows = must(
+        await db
+          .from('orders')
+          .select(RECON_COLS)
+          .gte('paid_at', since.toISOString())
+          .lte('paid_at', until.toISOString())
+          .not('razorpay_payment_id', 'is', null),
+        'paid orders',
+      ) as unknown as ReconRow[];
+      return rows.map(toRecon);
+    },
+    async saveMismatches(found) {
+      let added = 0;
+      for (const m of found) {
+        const { error, data } = await db
+          .from('payment_mismatches')
+          .insert({
+            kind: m.kind,
+            razorpay_payment_id: m.razorpayPaymentId,
+            razorpay_order_id: m.razorpayOrderId,
+            order_id: m.orderId,
+            razorpay_amount_paise: m.razorpayAmountPaise,
+            order_amount_paise: m.orderAmountPaise,
+            detail: m.detail,
+          })
+          .select('id');
+        if (error?.code === '23505') continue; // already on file
+        if (error) throw new Error(`mismatch: ${error.message}`);
+        added += data?.length ?? 0;
+      }
+      return added;
+    },
+  };
+}

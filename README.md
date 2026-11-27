@@ -88,7 +88,7 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
   settings, email campaign report, review moderation) and the debounced rebuild hook.
   Admin setup: run `supabase/make-admin.sql`, set the 7-day session limit, set `DEPLOY_HOOK_URL`.
   Open/click tracking is wired (set the Resend webhook to include delivered, opened, clicked, bounced, complained). Commission advance/balance payment links are built (admin request page; the signed payment_link.paid webhook marks the advance paid; enable payment_link.paid on the existing Razorpay webhook). Offer campaigns to a segment are built (Emails tab: pick an offer, audience, time). Customer list is built (Customers tab, CSV download). Abandoned-checkout reminder is built (one email 4h–2d after an unpaid checkout, opted-in only). Commission history is in the account (requests made with the same email are linked on sign-in). Wall preview is on artwork pages (drawn rooms at true scale; swap in real room photos later if wanted). Week 7 build is complete.
-- [ ] Week 8 — Hardening and launch
+- [~] Week 8 — Hardening and launch. Done so far: security headers (CSP, HSTS), database-backed rate limits, nightly Razorpay reconciliation (enable the "Nightly payment reconciliation" workflow with the same two secrets). Still to do: error monitoring, accessibility and Lighthouse pass, launch checklist.
 
 ## Placeholders to replace (SRS §10.3)
 

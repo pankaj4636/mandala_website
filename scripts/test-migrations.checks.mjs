@@ -638,6 +638,14 @@ export default async function checks(db) {
       await assert.rejects(db.query(`select rate_limit_hit('x', 1, 60)`));
     },
   );
+  await run('a payment mismatch is recorded once however many nights it is seen (NFR-RL-04)', async () => {
+    const ins = () =>
+      db.query(
+        `insert into payment_mismatches (kind, razorpay_payment_id, detail) values ('captured_no_order', 'pay_x', 'd')`,
+      );
+    await ins();
+    await assert.rejects(ins(), /duplicate|unique/i);
+  });
   await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
     await db.query(`delete from email_campaigns`);
     await db.query(`delete from email_subscribers`);

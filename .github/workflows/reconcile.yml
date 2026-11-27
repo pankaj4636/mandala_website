@@ -1,0 +1,20 @@
+name: Nightly payment reconciliation
+# Compares Razorpay payments with orders and records mismatches for the artist (NFR-RL-04).
+# Same secrets as the other scheduled workflow: SITE_URL and CRON_SECRET. Runs at 02:00 IST.
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CLEANUP_ENABLED == 'true' }}
+    steps:
+      - name: Call reconcile endpoint
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 120 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" "${SITE_URL}/api/cron/reconcile"

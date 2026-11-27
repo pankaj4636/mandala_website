@@ -1,0 +1,52 @@
+# Supabase CLI config for local development (`npx supabase start`, needs Docker).
+# Production project: Mumbai region (ap-south-1), paid plan from launch (SRS §6.1).
+project_id = "mandala-art"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+# Local email catcher for sign-in codes and order emails
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://localhost:4321"
+additional_redirect_urls = ["http://localhost:4321/account", "http://localhost:4321/admin"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+# FR-AC-01 / NFR-SC-10: 6-digit single-use codes that expire in 10 minutes
+otp_length = 6
+otp_expiry = 600
+max_frequency = "60s"
+
+[auth.rate_limit]
+# NFR-SC-10: at most 5 codes per email per hour (also enforced in app code)
+email_sent = 5
+
+[auth.external.google]
+# FR-AC-01 Google sign-in — set client id/secret via env on the hosted project
+enabled = false
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"

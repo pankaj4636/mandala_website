@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "budgets": "node scripts/check-budgets.mjs"
+    "budgets": "node scripts/check-budgets.mjs",
+    "db:test": "node scripts/test-migrations.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -32,6 +33,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",

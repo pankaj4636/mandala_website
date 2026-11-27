@@ -1,0 +1,33 @@
+---
+/** FR-HM-03: 3–4 large cards with name, size, availability tag and price. */
+import ArtworkCard from '@/components/ArtworkCard.astro';
+import Icon from '@/components/icons/Icon.astro';
+import type { Artwork } from '@/lib/types';
+
+interface Props {
+  artworks: Artwork[];
+}
+const { artworks } = Astro.props;
+---
+
+<section class="container-page py-20 lg:py-28" aria-labelledby="featured-title">
+  <div class="flex items-end justify-between gap-6">
+    <div>
+      <p class="eyebrow">From the studio</p>
+      <h2 id="featured-title" class="mt-3 text-4xl sm:text-5xl">
+        Featured works
+      </h2>
+    </div>
+    <a href="/collection" class="hidden items-center gap-2 text-[0.9375rem] hover:text-accent sm:inline-flex">
+      View all <Icon name="arrow-right" size={18} />
+    </a>
+  </div>
+  <div class="mt-10 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+    {artworks.map((a) => (
+      <ArtworkCard artwork={a} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
+    ))}
+  </div>
+  <a href="/collection" class="btn btn-ghost mt-10 w-full sm:hidden">
+    View the whole collection
+  </a>
+</section>

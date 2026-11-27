@@ -4,6 +4,7 @@ import SiteLayout from '@/layouts/SiteLayout.astro';
 import Hero from '@/components/home/Hero.astro';
 import TrustStrip from '@/components/home/TrustStrip.astro';
 import DetailReveal from '@/components/home/DetailReveal.astro';
+import FeaturedWorks from '@/components/home/FeaturedWorks.astro';
 import { getFeatured, getSettings } from '@/lib/catalogue';
 import { SITE } from '@/lib/site';
 import { personLd } from '@/lib/seo';
@@ -27,4 +28,5 @@ const site = Astro.site ?? new URL('https://example.com');
   <Hero artwork={signature} />
   <TrustStrip replyHours={settings.contact.reply_hours} />
   <DetailReveal artwork={signature} />
+  <FeaturedWorks artworks={featured} />
 </SiteLayout>

@@ -1,0 +1,122 @@
+/**
+ * Behavioural checks run by scripts/test-migrations.mjs after migrations apply.
+ * Each check maps to an SRS requirement or §10.2 acceptance criterion.
+ * Each runs in a rolled-back transaction; put an expected failure last in its check.
+ */
+import assert from 'node:assert/strict';
+
+async function one(db, sql, params = []) {
+  const { rows } = await db.query(sql, params);
+  return rows[0];
+}
+
+export default async function checks(db) {
+  const run = async (name, fn) => {
+    await db.exec('begin');
+    try {
+      await fn();
+      console.log(`  ✓ ${name}`);
+    } catch (err) {
+      console.error(`  ✗ ${name}\n    ${err.message}`);
+      process.exitCode = 1;
+    } finally {
+      await db.exec('rollback');
+    }
+  };
+
+  console.log('checks:');
+
+  await run('first_published_at is set once and never moves (FR-EM-01)', async () => {
+    const a = await one(
+      db,
+      `insert into artworks (slug, title, status) values ('t-1', 'T', 'published') returning id, first_published_at`,
+    );
+    assert.ok(a.first_published_at);
+    await db.query(`update artworks set status = 'draft' where id = $1`, [a.id]);
+    await db.query(`update artworks set status = 'published', first_published_at = null where id = $1`, [
+      a.id,
+    ]);
+    const b = await one(db, `select first_published_at from artworks where id = $1`, [a.id]);
+    assert.equal(b.first_published_at.getTime(), a.first_published_at.getTime());
+  });
+
+  await run('slug change creates a collapsed 301 chain (NFR-SE-02)', async () => {
+    const a = await one(db, `insert into artworks (slug, title) values ('old', 'T') returning id`);
+    await db.query(`update artworks set slug = 'mid' where id = $1`, [a.id]);
+    await db.query(`update artworks set slug = 'new' where id = $1`, [a.id]);
+    const { rows } = await db.query(`select from_path, to_path from slug_redirects order by from_path`);
+    assert.deepEqual(rows, [
+      { from_path: '/collection/mid', to_path: '/collection/new' },
+      { from_path: '/collection/old', to_path: '/collection/new' },
+    ]);
+  });
+
+  await run('two buyers, one original: only one reservation wins (§10.2)', async () => {
+    const art = await one(db, `insert into artworks (slug, title) values ('r-1', 'R') returning id`);
+    const v = await one(
+      db,
+      `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original)
+       values ($1, 'Original', 1250000, 1, 'M', true) returning id`,
+      [art.id],
+    );
+    const order = (n) =>
+      one(
+        db,
+        `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+         values ($1, '9876543210', $1 || '@x.in', '{}', 1250000, 1250000) returning id`,
+        [n],
+      );
+    const o1 = await order('a');
+    const o2 = await order('b');
+    const r1 = await one(db, `select reserve_variant($1, $2) as ok`, [v.id, o1.id]);
+    const r2 = await one(db, `select reserve_variant($1, $2) as ok`, [v.id, o2.id]);
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, false);
+    // after expiry the second buyer can reserve
+    await db.query(`update reservations set expires_at = now() - interval '1 minute'`);
+    const r3 = await one(db, `select reserve_variant($1, $2) as ok`, [v.id, o2.id]);
+    assert.equal(r3.ok, true);
+  });
+
+  await run('an original cannot have stock above 1 (SRS §1.3)', async () => {
+    const art = await one(db, `insert into artworks (slug, title) values ('s-1', 'S') returning id`);
+    await assert.rejects(
+      db.query(
+        `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original) values ($1, 'O', 100, 2, 'S', true)`,
+        [art.id],
+      ),
+    );
+  });
+
+  await run('order numbers look like MA-2026-0001', async () => {
+    const o = await one(db, `select next_order_number() as n`);
+    assert.match(o.n, /^MA-\d{4}-\d{4,}$/);
+  });
+
+  await run('order totals must add up', async () => {
+    await assert.rejects(
+      db.query(
+        `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, shipping_paise, total_paise)
+         values ('x', '9876543210', 'x@x.in', '{}', 1000, 100, 1000)`,
+      ),
+    );
+  });
+
+  await run('a customer can save at most 5 addresses (FR-AC-04)', async () => {
+    const c = await one(db, `insert into customers (email) values ('a@b.in') returning id`);
+    for (let i = 0; i < 5; i++) {
+      await db.query(
+        `insert into addresses (customer_id, name, phone, line1, city, state, pincode)
+         values ($1, 'A', '9876543210', 'L', 'C', 'S', '560001')`,
+        [c.id],
+      );
+    }
+    await assert.rejects(
+      db.query(
+        `insert into addresses (customer_id, name, phone, line1, city, state, pincode)
+         values ($1, 'A', '9876543210', 'L', 'C', 'S', '560001')`,
+        [c.id],
+      ),
+    );
+  });
+}

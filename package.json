@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "budgets": "node scripts/check-budgets.mjs",
-    "db:test": "node scripts/test-migrations.mjs"
+    "db:test": "node scripts/test-migrations.mjs",
+    "a11y": "node scripts/a11y-check.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -38,10 +39,12 @@
     "@electric-sql/pglite": "^0.6.0",
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "axe-core": "^4.14.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-astro": "^3.2.2",
     "globals": "^17.14.0",
+    "jsdom": "^31.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-tailwindcss": "^0.8.1",

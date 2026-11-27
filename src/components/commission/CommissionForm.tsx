@@ -202,6 +202,7 @@ export default function CommissionForm({ turnstileKey }: Props) {
         <legend class="text-sm">Reference images (optional, up to 3, 5 MB each)</legend>
         <input
           type="file"
+          aria-label="Choose reference images"
           accept="image/jpeg,image/png,image/webp"
           multiple
           onChange={(e) => {

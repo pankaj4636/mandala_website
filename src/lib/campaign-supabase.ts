@@ -1,0 +1,127 @@
+/** Supabase implementation of CampaignRepo (service-role client; the sending functions are not callable from browsers). */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { imageUrl } from './cloudinary';
+import type { Campaign, CampaignRepo } from './campaign-service';
+import type { EmailArtwork } from './marketing-emails';
+
+const must = <T>(res: { data: T; error: { message: string } | null }, what: string): NonNullable<T> => {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  return res.data as NonNullable<T>;
+};
+
+/** story is admin-editor HTML: strip tags and collapse spaces, then cut at a word boundary */
+export function storyExcerpt(html: string | null, max = 220): string {
+  const text = (html ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 40))}…`;
+}
+
+interface Row {
+  id: string;
+  slug: string;
+  title: string;
+  medium: string | null;
+  width_cm: number | null;
+  height_cm: number | null;
+  story: string | null;
+  artwork_images: { cloudinary_public_id: string; alt: string; kind: string; sort_order: number }[];
+  variants: { price_paise: number; is_original: boolean }[];
+}
+
+export function createCampaignRepo(db: SupabaseClient, cloudName: string): CampaignRepo {
+  return {
+    async claimDue() {
+      const { data, error } = await db.rpc('claim_due_campaign');
+      if (error) throw new Error(`claim: ${error.message}`);
+      const c = data as Campaign | null;
+      return c && c.id ? c : null;
+    },
+    async loadArtworks(ids) {
+      if (ids.length === 0) return [];
+      const rows = must(
+        await db
+          .from('artworks')
+          .select(
+            'id,slug,title,medium,width_cm,height_cm,story,artwork_images(cloudinary_public_id,alt,kind,sort_order),variants(price_paise,is_original)',
+          )
+          .in('id', ids)
+          .eq('status', 'published'),
+        'artworks',
+      ) as unknown as Row[];
+      const out: EmailArtwork[] = [];
+      for (const id of ids) {
+        const r = rows.find((x) => x.id === id);
+        if (!r) continue;
+        const img = [...r.artwork_images].sort((a, b) =>
+          a.kind === 'main' ? -1 : b.kind === 'main' ? 1 : a.sort_order - b.sort_order,
+        )[0];
+        const original = r.variants.find((v) => v.is_original);
+        const prints = r.variants.filter((v) => !v.is_original).map((v) => v.price_paise);
+        out.push({
+          slug: r.slug,
+          title: r.title,
+          imageUrl:
+            img && cloudName
+              ? imageUrl(cloudName, img.cloudinary_public_id, { width: 1080, crop: 'limit' })
+              : null,
+          imageAlt: img?.alt ?? r.title,
+          size: r.width_cm && r.height_cm ? `${r.width_cm} × ${r.height_cm} cm` : null,
+          medium: r.medium,
+          storyExcerpt: storyExcerpt(r.story),
+          originalPricePaise: original?.price_paise ?? null,
+          printFromPaise: prints.length ? Math.min(...prints) : null,
+        });
+      }
+      return out;
+    },
+    async pending(campaignId, limit) {
+      const rows = must(
+        await db.rpc('campaign_pending_recipients', { p_campaign: campaignId, p_limit: limit }),
+        'pending',
+      ) as {
+        subscriber_id: string;
+        email: string;
+      }[];
+      return rows.map((r) => ({ subscriberId: r.subscriber_id, email: r.email }));
+    },
+    async begin(campaignId, subscriberId) {
+      return must(
+        await db.rpc('begin_send', { p_campaign: campaignId, p_subscriber: subscriberId }),
+        'begin',
+      ) as boolean;
+    },
+    async markSent(campaignId, subscriberId) {
+      must(
+        await db
+          .from('email_sends')
+          .update({ status: 'sent' })
+          .eq('campaign_id', campaignId)
+          .eq('subscriber_id', subscriberId)
+          .select('id'),
+        'mark sent',
+      );
+    },
+    async markFailed(campaignId, subscriberId, error) {
+      // stays 'queued' with the error recorded; the row also stops this person being retried in a loop
+      await db
+        .from('email_sends')
+        .update({ error: error.slice(0, 300) })
+        .eq('campaign_id', campaignId)
+        .eq('subscriber_id', subscriberId);
+    },
+    async finish(campaignId) {
+      must(await db.rpc('finish_campaign', { p_campaign: campaignId }), 'finish');
+    },
+    async cancel(campaignId) {
+      must(
+        await db.from('email_campaigns').update({ status: 'cancelled' }).eq('id', campaignId).select('id'),
+        'cancel',
+      );
+    },
+  };
+}

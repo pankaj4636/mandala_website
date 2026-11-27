@@ -373,6 +373,48 @@ export default async function checks(db) {
       assert.equal((await one(db, `select expire_stale_orders(60) as n`)).n, 0);
     },
   );
+  await run('campaign claiming, recipients and one-send-per-person (FR-EM-01, 02)', async () => {
+    await db.query(`delete from email_campaigns`);
+    await db.query(`delete from email_subscribers`);
+    await db.query(
+      `insert into email_subscribers (email, verified_at, new_artworks, offers, consent_at, consent_source)
+       values ('a@x.in', now(), true, false, now(), 't'), ('b@x.in', now(), true, true, now(), 't'),
+              ('c@x.in', now(), false, true, now(), 't'), ('d@x.in', null, true, true, now(), 't')`,
+    );
+    const due = await one(
+      db,
+      `insert into email_campaigns (kind, subject, scheduled_for) values ('new_artwork', 'x', now() - interval '1 minute') returning id`,
+    );
+    await db.query(
+      `insert into email_campaigns (kind, subject, scheduled_for) values ('new_artwork', 'later', now() + interval '1 day')`,
+    );
+    const claimed = await one(db, `select (claim_due_campaign()).id as id`);
+    assert.equal(claimed.id, due.id);
+    assert.equal(
+      (await one(db, `select status from email_campaigns where id = $1`, [due.id])).status,
+      'sending',
+    );
+    const rec = await db.query(`select email from campaign_pending_recipients($1, 10) order by email`, [
+      due.id,
+    ]);
+    assert.deepEqual(
+      rec.rows.map((r) => r.email),
+      ['a@x.in', 'b@x.in'],
+    ); // c opted out, d unverified
+    const sub = await one(db, `select id from email_subscribers where email = 'a@x.in'`);
+    assert.equal((await one(db, `select begin_send($1, $2) as ok`, [due.id, sub.id])).ok, true);
+    assert.equal((await one(db, `select begin_send($1, $2) as ok`, [due.id, sub.id])).ok, false);
+    assert.equal(
+      (await db.query(`select 1 from campaign_pending_recipients($1, 10)`, [due.id])).rows.length,
+      1,
+    );
+    await db.query(`update email_sends set status = 'sent'`);
+    await db.query(`select finish_campaign($1)`, [due.id]);
+    const done = await one(db, `select status, sent_count from email_campaigns where id = $1`, [due.id]);
+    assert.equal(done.status, 'sent');
+    assert.equal(done.sent_count, 1);
+    assert.equal((await one(db, `select (claim_due_campaign()).id as id`)).id, null); // the future one is not due
+  });
   await run('the public offers view shows only live, badged, automatic offers (FR-OF-09)', async () => {
     const ins = (name, extra) =>
       db.query(

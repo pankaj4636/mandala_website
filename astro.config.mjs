@@ -53,6 +53,7 @@ export default defineConfig({
       DEPLOY_HOOK_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       EMAIL_FROM: envField.string({ context: 'server', access: 'secret', optional: true }),
+      POSTAL_ADDRESS: envField.string({ context: 'server', access: 'secret', optional: true }),
       EMAIL_TOKEN_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },

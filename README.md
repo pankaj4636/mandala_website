@@ -74,7 +74,13 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
       and announcement bar, passwordless sign-in, order history, saved addresses, wishlist, email switches,
       account deletion, back-in-stock and similar-piece requests. Moved to later weeks: commission history
       (needs the commission page, Week 7) and welcome/personal codes (Week 6 email, Week 7 admin).
-- [ ] Week 6 — Email automation
+- [x] Week 6 — Email automation (built and unit/migration-tested; not tested against live Resend/Supabase)
+      New-artwork campaign sender (batches, no double sends), marketing email, one-click unsubscribe and
+      preference pages, Resend bounce/complaint webhook, welcome email with a single-use 5% print code,
+      back-in-stock and similar-piece alerts. Jobs run from `.github/workflows/cleanup.yml` via
+      `/api/cron/campaigns`. Needs `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_SECRET`, `POSTAL_ADDRESS`,
+      `RESEND_WEBHOOK_SECRET`. Moved to Week 7 (needs the admin panel): campaign report, offer campaigns,
+      "Notify subscribers" switch and preview, abandoned-cart reminder.
 - [ ] Week 7 — Admin panel, commissions page + sketch pad, contact, policies
 - [ ] Week 8 — Hardening and launch
 

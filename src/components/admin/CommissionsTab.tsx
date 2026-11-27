@@ -38,6 +38,24 @@ export default function CommissionsTab({ db }: TabProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState({ status: 'new' as CommissionStatus, quote: '', advance: '', notes: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+
+  async function makeLink(kind: 'advance' | 'balance') {
+    setMsg(null);
+    const session = (await db.auth.getSession()).data.session;
+    const res = await fetch('/api/admin/commission-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
+      body: JSON.stringify({ commissionId: open, kind }),
+    });
+    const body = (await res.json()) as { error?: string; url?: string; amountPaise?: number };
+    if (!res.ok || !body.url) return setMsg(body.error ?? 'Could not create the link.');
+    setLink(body.url);
+    setMsg(
+      `Link ready for ₹${((body.amountPaise ?? 0) / 100).toLocaleString('en-IN')}. Save the quote first if you just changed it.`,
+    );
+    await load();
+  }
 
   const load = async () => {
     const { data, error } = await db
@@ -220,6 +238,21 @@ export default function CommissionsTab({ db }: TabProps) {
             <button class="btn btn-primary justify-self-start" onClick={() => void save()}>
               Save
             </button>
+            <div class="flex flex-wrap gap-2">
+              <button class="btn btn-secondary" onClick={() => void makeLink('advance')}>
+                Advance payment link
+              </button>
+              <button class="btn btn-secondary" onClick={() => void makeLink('balance')}>
+                Balance payment link
+              </button>
+            </div>
+            {link && (
+              <p class="text-sm break-all">
+                <a class="underline" href={link} target="_blank" rel="noreferrer">
+                  {link}
+                </a>
+              </p>
+            )}
             {msg && (
               <p class="text-sm" role="status">
                 {msg}

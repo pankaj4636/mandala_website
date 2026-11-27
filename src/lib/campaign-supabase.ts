@@ -214,3 +214,22 @@ export function createCommissionRepo(db: SupabaseClient): CommissionRepo {
     },
   };
 }
+
+/** Commission advance payments (FR-CM-06): only the signed payment_link.paid webhook calls this. */
+export function createCommissionPaymentRepo(db: SupabaseClient): {
+  markAdvancePaid(ref: string, linkId: string): Promise<boolean>;
+} {
+  return {
+    async markAdvancePaid(ref, linkId) {
+      const { data, error } = await db
+        .from('commissions')
+        .update({ status: 'advance_paid' })
+        .eq('ref', ref)
+        .eq('razorpay_payment_link_id', linkId)
+        .in('status', ['new', 'quoted'])
+        .select('id');
+      if (error) throw new Error(error.message);
+      return (data?.length ?? 0) > 0;
+    },
+  };
+}

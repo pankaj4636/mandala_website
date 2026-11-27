@@ -9,6 +9,8 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
 } from 'astro:env/server';
 import { createPaymentRepo } from '@/lib/checkout-supabase';
+import { createCommissionPaymentRepo } from '@/lib/campaign-supabase';
+import { handleCommissionPayment } from '@/lib/commission-payment';
 import { artistNewOrder, customerReceipt } from '@/lib/order-emails';
 import { loadOrderWithToken } from '@/lib/order-view';
 import { handleWebhook } from '@/lib/payment-service';
@@ -28,6 +30,13 @@ export const POST: APIRoute = async ({ request, site }) => {
     auth: { persistSession: false },
   });
   try {
+    const link = await handleCommissionPayment(
+      raw,
+      request.headers.get('x-razorpay-signature'),
+      RAZORPAY_WEBHOOK_SECRET,
+      createCommissionPaymentRepo(db),
+    );
+    if (link) return new Response(link.body, { status: link.status });
     const r = await handleWebhook(raw, request.headers.get('x-razorpay-signature'), {
       repo: createPaymentRepo(db, async (orderId) => {
         // best effort: the order is already paid, so a missing key or a send failure must not undo it

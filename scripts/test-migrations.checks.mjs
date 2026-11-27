@@ -299,4 +299,44 @@ export default async function checks(db) {
     await as('anon');
     await assert.rejects(db.query(`select reserve_variant(gen_random_uuid(), gen_random_uuid())`));
   });
+  await run(
+    'paying an order is atomic and idempotent: stock, sold status, certificate (FR-OR-05)',
+    async () => {
+      const a = await one(
+        db,
+        `insert into artworks (slug, title, status) values ('pay-1', 'P', 'published') returning id`,
+      );
+      const v = await one(
+        db,
+        `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original)
+       values ($1, 'Original', 100000, 1, 'M', true) returning id`,
+        [a.id],
+      );
+      const o = await one(
+        db,
+        `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise)
+       values ('A', '9876543210', 'a@b.in', '{}', 100000, 100000) returning id`,
+      );
+      await db.query(
+        `insert into order_items (order_id, variant_id, title_snapshot, price_paise) values ($1, $2, 'P', 100000)`,
+        [o.id, v.id],
+      );
+      await db.query(`select reserve_variant($1, $2)`, [v.id, o.id]);
+      assert.equal((await one(db, `select mark_order_paid($1, 'pay_1') as r`, [o.id])).r, 'paid');
+      assert.equal((await one(db, `select mark_order_paid($1, 'pay_1') as r`, [o.id])).r, 'already_paid');
+      assert.equal((await one(db, `select stock from variants where id = $1`, [v.id])).stock, 0);
+      assert.equal((await one(db, `select status from artworks where id = $1`, [a.id])).status, 'sold');
+      assert.match(
+        (await one(db, `select coa_serial from order_items where order_id = $1`, [o.id])).coa_serial,
+        /^COA-\d{4}-[A-F0-9]{8}$/,
+      );
+      assert.equal((await one(db, `select count(*)::int as n from reservations`)).n, 0);
+      assert.equal((await one(db, `select status from orders where id = $1`, [o.id])).status, 'paid');
+    },
+  );
+
+  await run('browser roles cannot call mark_order_paid', async () => {
+    await as('anon');
+    await assert.rejects(db.query(`select mark_order_paid(gen_random_uuid(), 'x')`));
+  });
 }

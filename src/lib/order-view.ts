@@ -1,7 +1,7 @@
-/** Guest-safe order lookup for /pay and /order pages: id + access token must both match (FR-OR-04). */
+/** Order lookup for /pay, /order and emails. Guests need the id and a matching access token (FR-OR-04). */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { safeEqual } from './razorpay';
 import type { OrderStatus } from './order-state';
+import { safeEqual } from './razorpay';
 
 export interface OrderView {
   id: string;
@@ -26,7 +26,17 @@ export async function loadOrderForGuest(
   id: string,
   token: string | null,
 ): Promise<OrderView | null> {
-  if (!UUID.test(id) || !token || token.length < 32) return null;
+  if (!token || token.length < 32) return null;
+  const found = await loadOrderWithToken(db, id);
+  return found && safeEqual(found.token, token) ? found.view : null;
+}
+
+/** Server-internal: the order plus its access token, for building email links. Never send the token to a browser unprompted. */
+export async function loadOrderWithToken(
+  db: SupabaseClient,
+  id: string,
+): Promise<{ view: OrderView; token: string } | null> {
+  if (!UUID.test(id)) return null;
   const { data: o } = await db
     .from('orders')
     .select(
@@ -34,12 +44,12 @@ export async function loadOrderForGuest(
     )
     .eq('id', id)
     .maybeSingle();
-  if (!o || !safeEqual(String(o.access_token), token)) return null;
+  if (!o) return null;
   const { data: items } = await db
     .from('order_items')
     .select('title_snapshot,qty,price_paise,coa_serial')
     .eq('order_id', id);
-  return {
+  const view: OrderView = {
     id: o.id,
     number: o.number,
     status: o.status as OrderStatus,
@@ -59,4 +69,5 @@ export async function loadOrderForGuest(
       coaSerial: i.coa_serial,
     })),
   };
+  return { view, token: String(o.access_token) };
 }

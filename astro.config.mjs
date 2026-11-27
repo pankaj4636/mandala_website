@@ -51,6 +51,7 @@ export default defineConfig({
       CLOUDINARY_API_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       TURNSTILE_SECRET_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       DEPLOY_HOOK_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      EMAIL_FROM: envField.string({ context: 'server', access: 'secret', optional: true }),
       EMAIL_TOKEN_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },

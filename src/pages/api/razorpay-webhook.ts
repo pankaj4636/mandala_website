@@ -1,14 +1,23 @@
 import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { RAZORPAY_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import { PUBLIC_CONTACT_EMAIL, PUBLIC_SITE_NAME } from 'astro:env/client';
+import {
+  EMAIL_FROM,
+  RAZORPAY_WEBHOOK_SECRET,
+  RESEND_API_KEY,
+  SUPABASE_SERVICE_ROLE_KEY,
+} from 'astro:env/server';
 import { createPaymentRepo } from '@/lib/checkout-supabase';
+import { artistNewOrder, customerReceipt } from '@/lib/order-emails';
+import { loadOrderWithToken } from '@/lib/order-view';
 import { handleWebhook } from '@/lib/payment-service';
+import { createResendSender } from '@/lib/resend';
 
 export const prerender = false;
 
 /** POST /api/razorpay-webhook: the source of truth for "paid" (FR-CO-08, NFR-SC-03). */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, site }) => {
   if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !RAZORPAY_WEBHOOK_SECRET) {
     return new Response('not configured', { status: 503 });
   }
@@ -20,7 +29,24 @@ export const POST: APIRoute = async ({ request }) => {
   });
   try {
     const r = await handleWebhook(raw, request.headers.get('x-razorpay-signature'), {
-      repo: createPaymentRepo(db),
+      repo: createPaymentRepo(db, async (orderId) => {
+        // best effort: the order is already paid, so a missing key or a send failure must not undo it
+        if (!RESEND_API_KEY || !EMAIL_FROM)
+          return console.warn('order emails skipped: RESEND_API_KEY or EMAIL_FROM not set');
+        const found = await loadOrderWithToken(db, orderId);
+        if (!found) return;
+        const send = createResendSender(RESEND_API_KEY, EMAIL_FROM, PUBLIC_CONTACT_EMAIL);
+        const ctx = {
+          siteName: PUBLIC_SITE_NAME,
+          siteUrl: (site ?? new URL('https://example.com')).toString(),
+          artistEmail: PUBLIC_CONTACT_EMAIL,
+          dispatchDays: 3,
+        };
+        await Promise.allSettled([
+          send(customerReceipt(found.view, found.token, ctx)),
+          send(artistNewOrder(found.view, ctx)),
+        ]);
+      }),
       webhookSecret: RAZORPAY_WEBHOOK_SECRET,
     });
     return new Response(r.body, { status: r.status });

@@ -70,7 +70,9 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
 - [x] **Week 4 — Commerce (built, not yet tested live):** cart, checkout, server re-pricing, stock holds, Razorpay
       order + webhook, order emails, PDF invoice and certificate, stale-order clean-up. Needs Supabase, Razorpay
       and Resend keys to test end to end.
-- [ ] Week 5 — Offers UI and customer accounts
+- [~] **Week 5 — Offers and accounts (mostly built, not tested live):** discount codes at checkout, offer badges and
+  announcement bar, passwordless sign-in, order history, saved addresses, email switches, account deletion.
+  Still to do: wishlist, back-in-stock alerts, commission history, welcome and personal codes.
 - [ ] Week 6 — Email automation
 - [ ] Week 7 — Admin panel, commissions page + sketch pad, contact, policies
 - [ ] Week 8 — Hardening and launch

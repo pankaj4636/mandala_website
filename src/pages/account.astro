@@ -1,0 +1,37 @@
+---
+/** /account (FR-AC-01, FR-AC-03). Static shell; the island signs in with Supabase and reads the customer's own rows. */
+import AccountApp from '@/components/account/AccountApp';
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from 'astro:env/client';
+
+const configured = Boolean(PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY);
+---
+
+<SiteLayout
+  title="Your account"
+  description="Sign in to see your orders."
+  noindex
+  whatsapp={{ page: 'general', path: '/account' }}
+>
+  <section class="container-page py-10 lg:py-14">
+    <h1 class="text-4xl sm:text-5xl">Your account</h1>
+    <div class="mt-8">
+      {configured ? (
+        <AccountApp
+          client:load
+          supabaseUrl={PUBLIC_SUPABASE_URL ?? ''}
+          anonKey={PUBLIC_SUPABASE_ANON_KEY ?? ''}
+          googleEnabled={false}
+        />
+      ) : (
+        <p class="text-muted">
+          Accounts are not switched on yet. You can still{' '}
+          <a class="underline underline-offset-4" href="/collection">
+            order as a guest
+          </a>
+          .
+        </p>
+      )}
+    </div>
+  </section>
+</SiteLayout>

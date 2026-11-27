@@ -19,14 +19,14 @@ npm run dev             # http://localhost:4321
 
 ## Scripts
 
-| Script | What it does |
-| --- | --- |
-| `npm run dev` | Astro dev server |
-| `npm run build` | Production build (static pages + Cloudflare worker) |
-| `npm run check` | Astro + TypeScript type check |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier |
-| `npm test` | Vitest unit tests |
+| Script            | What it does                                               |
+| ----------------- | ---------------------------------------------------------- |
+| `npm run dev`     | Astro dev server                                           |
+| `npm run build`   | Production build (static pages + Cloudflare worker)        |
+| `npm run check`   | Astro + TypeScript type check                              |
+| `npm run lint`    | ESLint                                                     |
+| `npm run format`  | Prettier                                                   |
+| `npm test`        | Vitest unit tests                                          |
 | `npm run budgets` | Fails if JS/CSS bundle budgets (NFR-PF-04/05) are exceeded |
 
 ## Project layout

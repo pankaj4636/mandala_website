@@ -1,0 +1,24 @@
+---
+/** /cart (FR-CO-01..03). Static shell; the island reads the browser cart. Not indexed (FR-SE-03). */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import CartView from '@/components/cart/CartView';
+import { getSettings } from '@/lib/catalogue';
+import { waLink, waMessage } from '@/lib/whatsapp';
+
+const settings = await getSettings();
+const whatsappHref = waLink(settings.contact.whatsapp, waMessage({ page: 'general', path: '/cart' }));
+---
+
+<SiteLayout
+  title="Your cart"
+  description="Review the pieces in your cart."
+  noindex
+  whatsapp={{ page: 'general', path: '/cart' }}
+>
+  <section class="container-page py-10 lg:py-14">
+    <h1 class="text-4xl sm:text-5xl">Your cart</h1>
+    <div class="mt-8">
+      <CartView client:load shipping={settings.shipping} whatsappHref={whatsappHref} />
+    </div>
+  </section>
+</SiteLayout>

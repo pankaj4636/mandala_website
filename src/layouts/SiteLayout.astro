@@ -33,5 +33,10 @@ const settings = await getSettings();
   <Fragment slot="after">
     <WhatsAppButton number={settings.contact.whatsapp} email={settings.contact.email} context={whatsapp} />
     <slot name="after" />
+    <p id="cart-status" class="sr-only" role="status" aria-live="polite"></p>
   </Fragment>
 </BaseLayout>
+
+<script>
+  import '@/scripts/cart-client';
+</script>

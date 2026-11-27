@@ -38,6 +38,11 @@ const main = mainImage(a);
 const cloud = PUBLIC_CLOUDINARY_CLOUD_NAME ?? '';
 const fullUrl = (publicId: string) =>
   publicId.startsWith('/') ? publicId : imageUrl(cloud, publicId, { width: 2560 });
+const thumb = main
+  ? main.publicId.startsWith('/')
+    ? main.publicId
+    : imageUrl(cloud, main.publicId, { width: 240 })
+  : null;
 const ogImage =
   main && !main.publicId.startsWith('/')
     ? imageUrl(cloud, main.publicId, { width: 1200, height: 630, crop: 'fill', gravity: 'auto' })
@@ -164,6 +169,32 @@ const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} —
         )}
 
         <div class="mt-6 flex flex-col gap-3">
+          {sold
+            ? null
+            : a.variants
+                .filter((v) => v.stock > 0)
+                .map((v) => (
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-add-to-cart={JSON.stringify({
+                      variantId: v.id,
+                      artworkId: a.id,
+                      slug: a.slug,
+                      title: a.title,
+                      variantLabel: v.label,
+                      imageUrl: thumb,
+                      pricePaise: v.pricePaise,
+                      isOriginal: v.isOriginal,
+                      sizeBand: v.sizeBand,
+                      seriesId: a.series?.slug ?? null,
+                      collectionIds: [],
+                      maxQty: v.stock,
+                    })}
+                  >
+                    Add {v.label.toLowerCase()} to cart · {formatINR(v.pricePaise)}
+                  </button>
+                ))}
           <a
             href={askLink}
             class="btn btn-ghost"

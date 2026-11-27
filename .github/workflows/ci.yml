@@ -26,6 +26,8 @@ jobs:
         run: npm run lint
       - name: Formatting
         run: npm run format:check
+      - name: Database migrations, RLS checks and seed
+        run: npm run db:test
       - name: Unit tests with coverage
         run: npm run coverage
       - name: Dependency audit (NFR-SC-08)

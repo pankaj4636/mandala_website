@@ -12,6 +12,7 @@ const TABS = {
   artworks: { label: 'Artworks', View: lazy(() => import('./ArtworksTab')) },
   orders: { label: 'Orders', View: lazy(() => import('./OrdersTab')) },
   commissions: { label: 'Commissions', View: lazy(() => import('./CommissionsTab')) },
+  offers: { label: 'Offers', View: lazy(() => import('./OffersTab')) },
   settings: { label: 'Settings', View: lazy(() => import('./SettingsTab')) },
 } satisfies Record<string, { label: string; View: (p: TabProps) => preact.JSX.Element }>;
 type TabKey = keyof typeof TABS;

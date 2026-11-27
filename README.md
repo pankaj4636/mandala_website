@@ -81,7 +81,15 @@ fixtures in `src/data/fixtures.ts`, so you can preview it with no backend.
       `/api/cron/campaigns`. Needs `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_SECRET`, `POSTAL_ADDRESS`,
       `RESEND_WEBHOOK_SECRET`. Moved to Week 7 (needs the admin panel): campaign report, offer campaigns,
       "Notify subscribers" switch and preview, abandoned-cart reminder.
-- [ ] Week 7 — Admin panel, commissions page + sketch pad, contact, policies
+- [~] Week 7 — Admin panel, commissions page + sketch pad, contact, policies (built, not tested live)
+  Done: policies (shipping, returns, privacy, terms), contact + FAQ, commission page with request form and
+  symmetry sketch pad, offers/gifts/in-homes pages, admin at `/admin` (sign-in, dashboard, orders with
+  shipping email and CSV, commissions, artwork editor with Cloudinary uploads, offers and single-use codes,
+  settings, email campaign report, review moderation) and the debounced rebuild hook.
+  Admin setup: run `supabase/make-admin.sql`, set the 7-day session limit, set `DEPLOY_HOOK_URL`.
+  Still to do: customer list, offer campaigns to a segment (FR-EM-10), Razorpay payment link for
+  commissions (FR-CM-06), abandoned-cart reminder (FR-EM-12), open/click tracking into the campaign
+  report (needs the Resend message id stored per send), wall preview, commission history in the account.
 - [ ] Week 8 — Hardening and launch
 
 ## Placeholders to replace (SRS §10.3)

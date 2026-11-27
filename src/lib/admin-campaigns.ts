@@ -47,3 +47,54 @@ export function reportLine(c: CampaignRow): {
 
 /** A campaign can be cancelled only while it has not started sending. */
 export const canCancel = (c: Pick<CampaignRow, 'status'>): boolean => c.status === 'scheduled';
+
+export const SEGMENTS = [
+  { value: 'all_opted_in', label: 'Everyone who opted in to offers' },
+  { value: 'past_buyers', label: 'Past buyers' },
+  { value: 'lapsed_180d', label: 'No order in the last 180 days' },
+  { value: 'wishlist', label: 'People who wishlisted one artwork' },
+] as const;
+
+export interface OfferCampaignForm {
+  offerId: string;
+  subject: string;
+  segment: string;
+  /** artwork whose wishlist holders to reach, when segment is "wishlist" */
+  wishlistArtworkId: string;
+  /** value of a datetime-local input in IST, or '' to send as soon as possible */
+  when: string;
+}
+
+export type OfferCampaignPlan =
+  | {
+      ok: true;
+      row: { kind: 'offer'; offer_id: string; subject: string; segment: string; scheduled_for: string };
+    }
+  | { ok: false; error: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Validates the form and builds the row; pure so the segment text the database trusts is tested. */
+export function planOfferCampaign(f: OfferCampaignForm, now = new Date()): OfferCampaignPlan {
+  if (!UUID.test(f.offerId)) return { ok: false, error: 'Choose an offer.' };
+  const subject = f.subject.trim();
+  if (subject.length < 3 || subject.length > 120)
+    return { ok: false, error: 'Subject must be 3 to 120 characters.' };
+  let segment = f.segment;
+  if (segment === 'wishlist') {
+    if (!UUID.test(f.wishlistArtworkId)) return { ok: false, error: 'Choose the artwork.' };
+    segment = `wishlist:${f.wishlistArtworkId.toLowerCase()}`;
+  } else if (!SEGMENTS.some((s) => s.value === segment))
+    return { ok: false, error: 'Choose who to send to.' };
+  let at = now;
+  if (f.when) {
+    // the picker has no zone; the artist works in India, so read it as IST
+    at = new Date(`${f.when}:00+05:30`);
+    if (Number.isNaN(at.getTime())) return { ok: false, error: 'That date is not valid.' };
+    if (at.getTime() < now.getTime() - 60_000) return { ok: false, error: 'Pick a time in the future.' };
+  }
+  return {
+    ok: true,
+    row: { kind: 'offer', offer_id: f.offerId, subject, segment, scheduled_for: at.toISOString() },
+  };
+}

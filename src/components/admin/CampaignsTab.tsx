@@ -1,12 +1,40 @@
 import { useEffect, useState } from 'preact/hooks';
-import { KIND_LABEL, canCancel, reportLine, type CampaignRow } from '@/lib/admin-campaigns';
+import {
+  KIND_LABEL,
+  SEGMENTS,
+  canCancel,
+  planOfferCampaign,
+  reportLine,
+  type CampaignRow,
+  type OfferCampaignForm,
+} from '@/lib/admin-campaigns';
 import { formatINR } from '@/lib/money';
 import type { TabProps } from './types';
+
+const FIELD = 'w-full rounded-image border border-hairline bg-canvas px-3 py-2 text-base';
 
 export default function CampaignsTab({ db }: TabProps) {
   const [rows, setRows] = useState<CampaignRow[] | null>(null);
   const [subs, setSubs] = useState<{ total: number; artworks: number; offers: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [offers, setOffers] = useState<{ id: string; name: string; code: string | null }[]>([]);
+  const [arts, setArts] = useState<{ id: string; title: string }[]>([]);
+  const [form, setForm] = useState<OfferCampaignForm>({
+    offerId: '',
+    subject: '',
+    segment: 'all_opted_in',
+    wishlistArtworkId: '',
+    when: '',
+  });
+
+  async function create() {
+    const plan = planOfferCampaign(form);
+    if (!plan.ok) return setMsg(plan.error);
+    const { error } = await db.from('email_campaigns').insert(plan.row);
+    setMsg(error ? 'Could not schedule it.' : 'Scheduled. It sends within a few minutes of the chosen time.');
+    if (!error) setForm({ ...form, subject: '', when: '' });
+    await load();
+  }
 
   const load = async () => {
     const [c, a, art, off] = await Promise.all([
@@ -18,6 +46,17 @@ export default function CampaignsTab({ db }: TabProps) {
         .eq('new_artworks', true),
       db.from('email_audience').select('subscriber_id', { count: 'exact', head: true }).eq('offers', true),
     ]);
+    const [o, a2] = await Promise.all([
+      db
+        .from('offers')
+        .select('id,name,code')
+        .eq('active', true)
+        .order('created_at', { ascending: false })
+        .limit(100),
+      db.from('artworks').select('id,title').eq('status', 'published').order('title').limit(300),
+    ]);
+    setOffers((o.data ?? []) as typeof offers);
+    setArts((a2.data ?? []) as typeof arts);
     setRows((c.data ?? []) as CampaignRow[]);
     setSubs({ total: a.count ?? 0, artworks: art.count ?? 0, offers: off.count ?? 0 });
   };
@@ -46,6 +85,79 @@ export default function CampaignsTab({ db }: TabProps) {
           {msg}
         </p>
       )}
+      <section class="grid gap-3 rounded-image border border-hairline p-4" aria-labelledby="offer-campaign">
+        <h2 id="offer-campaign" class="text-lg">
+          Email an offer
+        </h2>
+        <label class="text-sm">
+          Offer
+          <select
+            class={FIELD}
+            value={form.offerId}
+            onChange={(e) => setForm({ ...form, offerId: e.currentTarget.value })}
+          >
+            <option value="">Choose…</option>
+            {offers.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+                {o.code ? ` (${o.code})` : ' (automatic)'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="text-sm">
+          Subject
+          <input
+            class={FIELD}
+            value={form.subject}
+            maxLength={120}
+            onInput={(e) => setForm({ ...form, subject: e.currentTarget.value })}
+          />
+        </label>
+        <label class="text-sm">
+          Send to
+          <select
+            class={FIELD}
+            value={form.segment}
+            onChange={(e) => setForm({ ...form, segment: e.currentTarget.value })}
+          >
+            {SEGMENTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {form.segment === 'wishlist' && (
+          <label class="text-sm">
+            Artwork
+            <select
+              class={FIELD}
+              value={form.wishlistArtworkId}
+              onChange={(e) => setForm({ ...form, wishlistArtworkId: e.currentTarget.value })}
+            >
+              <option value="">Choose…</option>
+              {arts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label class="text-sm">
+          Send at (India time, blank = as soon as possible)
+          <input
+            class={FIELD}
+            type="datetime-local"
+            value={form.when}
+            onInput={(e) => setForm({ ...form, when: e.currentTarget.value })}
+          />
+        </label>
+        <button class="btn btn-primary justify-self-start" onClick={() => void create()}>
+          Schedule
+        </button>
+      </section>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead>

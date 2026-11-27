@@ -261,3 +261,29 @@ export function createCommissionPaymentRepo(db: SupabaseClient): {
     },
   };
 }
+
+import type { AbandonedRepo } from './abandoned-cart-service';
+
+export function createAbandonedRepo(db: SupabaseClient, cloudName: string): AbandonedRepo {
+  const artworks = createCampaignRepo(db, cloudName);
+  return {
+    async claim(limit) {
+      const rows = must(await db.rpc('claim_abandoned_carts', { p_limit: limit }), 'abandoned carts') as {
+        order_id: string;
+        subscriber_id: string;
+        email: string;
+        artwork_ids: string[];
+      }[];
+      return rows.map((r) => ({
+        orderId: r.order_id,
+        subscriberId: r.subscriber_id,
+        email: r.email,
+        artworkIds: r.artwork_ids,
+      }));
+    },
+    async unclaim(orderId) {
+      await db.rpc('unclaim_abandoned_cart', { p_order: orderId });
+    },
+    loadArtworks: artworks.loadArtworks,
+  };
+}

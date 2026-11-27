@@ -541,6 +541,62 @@ export default async function checks(db) {
       assert.deepEqual(await emailsFor(`wishlist:${art}`), ['wl@x.in']);
     }
   });
+  await run(
+    'abandoned-checkout reminders go once, only for opted-in people and pieces still on sale (FR-EM-12)',
+    async () => {
+      await db.query(`delete from orders`);
+      await db.query(`delete from email_subscribers`);
+      await db.query(`delete from artworks where slug = 'ab-1'`);
+      const aid = (
+        await one(
+          db,
+          `insert into artworks (slug, title, status) values ('ab-1', 'Ab', 'published') returning id`,
+        )
+      ).id;
+      const vid = (
+        await one(
+          db,
+          `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original) values ($1, 'A4', 1000, 5, 'S', false) returning id`,
+          [aid],
+        )
+      ).id;
+      const art = { aid, vid };
+      const sub = (email) =>
+        db.query(
+          `insert into email_subscribers (email, verified_at, offers, consent_at, consent_source) values ($1, now(), true, now(), 't')`,
+          [email],
+        );
+      await sub('yes@x.in');
+      await sub('nobody@x.in');
+      await db.query(`update email_subscribers set unsubscribed_at = now() where email = 'nobody@x.in'`);
+      const abandoned = async (email, hoursAgo) => {
+        const o = await one(
+          db,
+          `insert into orders (email, status, buyer_name, phone, shipping_address, subtotal_paise, total_paise, cancelled_at, created_at)
+        values ($1, 'cancelled', 'n', '9999999999', '{}'::jsonb, 1000, 1000, now(), clock_timestamp() - ($2 || ' hours')::interval) returning id`,
+          [email, hoursAgo],
+        );
+        await db.query(
+          `insert into order_items (order_id, variant_id, title_snapshot, price_paise) values ($1, $2, 't', 1000)`,
+          [o.id, art.vid],
+        );
+        return o.id;
+      };
+      await abandoned('yes@x.in', '5');
+      await abandoned('nobody@x.in', '5');
+      await abandoned('fresh@x.in', '1');
+      const first = (await db.query(`select email, artwork_ids from claim_abandoned_carts(10)`)).rows;
+      assert.deepEqual(
+        first.map((r) => r.email),
+        ['yes@x.in'],
+      );
+      assert.deepEqual(first[0].artwork_ids, [art.aid]);
+      assert.equal((await db.query(`select 1 from claim_abandoned_carts(10)`)).rows.length, 0); // never twice
+      const again = await abandoned('yes@x.in', '6'); // a newer abandoned order inside the week stays quiet
+      assert.equal((await db.query(`select 1 from claim_abandoned_carts(10)`)).rows.length, 0);
+      await db.query(`select unclaim_abandoned_cart($1)`, [again]);
+    },
+  );
   await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
     await db.query(`delete from email_campaigns`);
     await db.query(`delete from email_subscribers`);

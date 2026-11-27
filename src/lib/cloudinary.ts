@@ -56,12 +56,23 @@ export function srcset(
  */
 export const UPLOAD_FORMATS = 'jpg,jpeg,png,webp';
 
+export const UPLOAD_TRANSFORMATION = 'c_limit,w_4000,h_4000';
+
 export async function signUpload(
   apiSecret: string,
   folder: string,
   timestamp: number,
-): Promise<{ signature: string; params: { folder: string; timestamp: number; allowed_formats: string } }> {
-  const params = { allowed_formats: UPLOAD_FORMATS, folder, timestamp };
+): Promise<{
+  signature: string;
+  params: { folder: string; timestamp: number; allowed_formats: string; transformation: string };
+}> {
+  // an incoming transformation re-encodes the stored original, which drops EXIF (including GPS) and caps the size (NFR-SC-07)
+  const params = {
+    allowed_formats: UPLOAD_FORMATS,
+    folder,
+    timestamp,
+    transformation: UPLOAD_TRANSFORMATION,
+  };
   const toSign = Object.entries(params)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`)

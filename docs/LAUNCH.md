@@ -77,6 +77,8 @@ cannot see colours or feel speed, so do these by hand on the live site:
 - [ ] Real phones: an Android mid-range phone on 4G and an iPhone, including the Razorpay window and UPI app switch.
 - [ ] Look at the site in the browser console: no red CSP errors. If a service is blocked, add its host to
       `src/lib/security-headers.ts`, regenerate `public/_headers` (a test keeps them identical) and redeploy.
+- [ ] Privacy check: upload a phone photo that has a location tag through the commission form, download the stored
+      original from Cloudinary and confirm it carries no GPS data (`exiftool` or any EXIF viewer).
 - [ ] Submit the sitemap (`/sitemap.xml`) to Google Search Console; confirm `robots.txt` blocks `/admin`, `/api`, `/order`.
 - [ ] Test the email rendering in Gmail, Outlook and Apple Mail (the "Send test to me" button in the Emails tab).
 

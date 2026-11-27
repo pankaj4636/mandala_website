@@ -143,7 +143,7 @@ describe('signUpload', () => {
   it('matches the documented Cloudinary signature recipe (sorted params + secret, SHA-1)', async () => {
     const r = await signUpload('secret', 'commissions', 1700000000);
     const data = new TextEncoder().encode(
-      'allowed_formats=jpg,jpeg,png,webp&folder=commissions&timestamp=1700000000secret',
+      'allowed_formats=jpg,jpeg,png,webp&folder=commissions&timestamp=1700000000&transformation=c_limit,w_4000,h_4000secret',
     );
     const want = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', data)), (b) =>
       b.toString(16).padStart(2, '0'),
@@ -153,6 +153,7 @@ describe('signUpload', () => {
       allowed_formats: 'jpg,jpeg,png,webp',
       folder: 'commissions',
       timestamp: 1700000000,
+      transformation: 'c_limit,w_4000,h_4000',
     });
   });
 });

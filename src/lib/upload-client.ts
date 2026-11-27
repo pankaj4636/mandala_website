@@ -30,6 +30,7 @@ export async function uploadImageFull(
     folder: string;
     timestamp: number;
     allowed_formats: string;
+    transformation: string;
   };
   const form = new FormData();
   form.set('file', file);
@@ -38,6 +39,7 @@ export async function uploadImageFull(
   form.set('signature', p.signature);
   form.set('folder', p.folder);
   form.set('allowed_formats', p.allowed_formats);
+  form.set('transformation', p.transformation);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(p.cloudName)}/image/upload`, {
     method: 'POST',
     body: form,

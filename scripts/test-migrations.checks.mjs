@@ -339,4 +339,38 @@ export default async function checks(db) {
     await as('anon');
     await assert.rejects(db.query(`select mark_order_paid(gen_random_uuid(), 'x')`));
   });
+  await run(
+    'abandoned unpaid orders are cancelled and their holds freed; paid ones are untouched (FR-CO-06)',
+    async () => {
+      const a = await one(
+        db,
+        `insert into artworks (slug, title, status) values ('exp-1', 'E', 'published') returning id`,
+      );
+      const v = await one(
+        db,
+        `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original)
+       values ($1, 'Original', 100000, 1, 'M', true) returning id`,
+        [a.id],
+      );
+      const mk = (n, status, age) =>
+        one(
+          db,
+          `insert into orders (buyer_name, phone, email, shipping_address, subtotal_paise, total_paise, status, razorpay_payment_id, created_at)
+         values ($1::text, '9876543210', $1::text || '@x.in', '{}', 100000, 100000, $2::order_status, case when $2::text = 'paid' then 'pay_' || $1::text end, now() - make_interval(mins => $3::int))
+         returning id`,
+          [n, status, age],
+        );
+      const stale = await mk('stale', 'pending_payment', 90);
+      const fresh = await mk('fresh', 'pending_payment', 5);
+      const paid = await mk('paid', 'paid', 500);
+      await db.query(`select reserve_variant($1, $2)`, [v.id, stale.id]);
+      assert.equal((await one(db, `select expire_stale_orders(60) as n`)).n, 1);
+      const st = async (id) => (await one(db, `select status from orders where id = $1`, [id])).status;
+      assert.equal(await st(stale.id), 'cancelled');
+      assert.equal(await st(fresh.id), 'pending_payment');
+      assert.equal(await st(paid.id), 'paid');
+      assert.equal((await one(db, `select count(*)::int as n from reservations`)).n, 0);
+      assert.equal((await one(db, `select expire_stale_orders(60) as n`)).n, 0);
+    },
+  );
 }

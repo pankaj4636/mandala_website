@@ -29,6 +29,7 @@ const headline: Record<string, string> = {
   cancelled: 'This order was cancelled',
   refunded: 'This order was refunded',
 };
+const tok = encodeURIComponent(Astro.url.searchParams.get('t') ?? '');
 const wa = waLink(settings.contact.whatsapp, waMessage({ page: 'order', number: order.number }));
 ---
 
@@ -64,7 +65,17 @@ const wa = waLink(settings.contact.whatsapp, waMessage({ page: 'order', number: 
           <span>
             {i.title}
             {i.qty > 1 ? ` × ${i.qty}` : ''}
-            {i.coaSerial && <span class="block text-sm text-muted">Certificate {i.coaSerial}</span>}
+            {i.coaSerial && (
+              <span class="block text-sm text-muted">
+                Certificate {i.coaSerial} ·{' '}
+                <a
+                  class="underline underline-offset-4"
+                  href={`/api/order/${order.id}/certificate.pdf?t=${tok}&s=${encodeURIComponent(i.coaSerial)}`}
+                >
+                  Download PDF
+                </a>
+              </span>
+            )}
           </span>
           <span class="tabular-nums">{formatINR(i.pricePaise * i.qty)}</span>
         </li>
@@ -88,6 +99,11 @@ const wa = waLink(settings.contact.whatsapp, waMessage({ page: 'order', number: 
         {formatINR(order.totalPaise)}
       </dd>
     </dl>
+    {['paid', 'packed', 'shipped', 'delivered'].includes(order.status) && (
+      <a href={`/api/order/${order.id}/invoice.pdf?t=${tok}`} class="btn btn-ghost mt-8 mr-3">
+        Download invoice
+      </a>
+    )}
     <a href={wa} class="btn btn-ghost mt-8" target="_blank" rel="noopener">
       Questions? Message us on WhatsApp
     </a>

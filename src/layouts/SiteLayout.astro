@@ -4,21 +4,29 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
 import WhatsAppButton from '@/components/WhatsAppButton.astro';
+import MandalaLoader from '@/components/MandalaLoader.astro';
+import TransitionMandala from '@/components/TransitionMandala.astro';
 import { getSettings } from '@/lib/catalogue';
 import type { WaContext } from '@/lib/whatsapp';
 
 type Props = Parameters<typeof BaseLayout>[0] & {
   /** page-aware WhatsApp prefill (FR-CT-01) */
-  whatsapp?: WaContext;
+  whatsapp?: WaContext | undefined;
+  /** show the first-visit mandala loader (FR-LD-01); on by default for the homepage only */
+  loader?: boolean;
 };
-const { whatsapp, ...base } = Astro.props;
+const { whatsapp, loader = false, ...base } = Astro.props;
 const settings = await getSettings();
 ---
 
 <BaseLayout {...base}>
   <slot name="head" slot="head" />
   <slot name="head-preload" slot="head-preload" />
-  <slot name="before" slot="before" />
+  <Fragment slot="before">
+    {loader && <MandalaLoader captions={settings.loader.captions} />}
+    <TransitionMandala />
+    <slot name="before" />
+  </Fragment>
   <SiteHeader slot="header" />
   <slot />
   <SiteFooter slot="footer" settings={settings} />

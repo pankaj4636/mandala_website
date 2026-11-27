@@ -1,0 +1,63 @@
+---
+/**
+ * FR-LD-04: on later page views a single small mandala turns while the next page loads.
+ * Shown only after a short delay so fast navigations never flash it.
+ */
+---
+
+<div id="ma-nav" class="ma-nav" aria-hidden="true">
+  <svg viewBox="0 0 64 64" width="44" height="44">
+    <g fill="none" stroke="#b08a3e" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="32" cy="32" r="5"></circle>
+      <circle cx="32" cy="32" r="27"></circle>
+      <path d="M32 27Q36 18 32 8Q28 18 32 27M37 32Q46 36 56 32Q46 28 37 32M32 37Q36 46 32 56Q28 46 32 37M27 32Q18 36 8 32Q18 28 27 32M36 28Q44 20 49 15Q42 22 36 28M36 36Q44 44 49 49Q42 42 36 36M28 36Q20 44 15 49Q22 42 28 36M28 28Q20 20 15 15Q22 22 28 28"></path>
+    </g>
+  </svg>
+</div>
+
+<style is:inline>
+  .ma-nav {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 55;
+    margin: -22px 0 0 -22px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease-out;
+  }
+  .ma-nav svg {
+    animation: ma-spin 2.4s linear infinite;
+  }
+  html.ma-navigating .ma-nav {
+    opacity: 1;
+    transition-delay: 0.25s;
+  }
+  @keyframes ma-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ma-nav svg {
+      animation: none;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    const root = document.documentElement;
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target || a.hasAttribute('download')) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return;
+      root.classList.add('ma-navigating');
+    });
+    window.addEventListener('pageshow', function () {
+      root.classList.remove('ma-navigating');
+    });
+  })();
+</script>

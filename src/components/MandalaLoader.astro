@@ -1,0 +1,241 @@
+---
+/**
+ * First-visit loader (SRS §4.1). Three of the artist's mandalas draw themselves stroke by
+ * stroke, each with a one-line caption (FR-LD-01). Pure inline SVG + CSS + a few lines of
+ * inline JS, no library, < 15 KB (FR-LD-02). Ends at max(page ready, 3.5 s), never after
+ * 4 s (FR-LD-03). Skip is visible from the first frame (FR-LD-07). Reduced motion gets a
+ * static mandala and a fade (FR-LD-06). The last mandala scales up into the page (FR-LD-05).
+ * Later page views in the session skip it (FR-LD-04, see TransitionMandala).
+ *
+ * The page content renders underneath from the start, so the hero image still paints
+ * (and counts for LCP) while the loader is on screen.
+ *
+ * PLACEHOLDER art: src/data/loader-mandalas.json is generated geometry until the artist's
+ * chosen mandalas are traced to SVG (open item §10.3).
+ */
+import mandalas from '@/data/loader-mandalas.json';
+
+interface Props {
+  captions: string[];
+}
+const { captions } = Astro.props;
+const shown = mandalas.slice(0, 3);
+---
+
+<div id="ma-loader" class="ma-loader" aria-label="Welcome" role="dialog" aria-modal="false">
+  <div class="ma-loader__stage">
+    <svg viewBox="0 0 1000 1000" class="ma-loader__svg" aria-hidden="true" focusable="false">
+      {shown.map((m, mi) => (
+        <g class="ma-m" data-m={mi} fill="none">
+          {m.paths.map((d, pi) => (
+            <path d={d} pathLength="1" style={`--i:${pi}`} />
+          ))}
+        </g>
+      ))}
+    </svg>
+    <p class="ma-loader__caption" aria-live="polite">
+      {shown.map((_, i) => (
+        <span class="ma-c" data-c={i}>
+          {captions[i] ?? ''}
+        </span>
+      ))}
+    </p>
+  </div>
+  <button type="button" class="ma-loader__skip" data-skip>
+    Skip
+  </button>
+</div>
+
+<noscript>
+  <style is:inline>
+    #ma-loader {
+      display: none !important;
+    }
+  </style>
+</noscript>
+
+<style is:inline>
+  html.ma-seen #ma-loader,
+  #ma-loader[hidden] {
+    display: none;
+  }
+  html.ma-loading {
+    overflow: hidden;
+  }
+  .ma-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: #faf7f2;
+    transition:
+      opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ma-loader.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ma-loader.is-leaving .ma-loader__svg {
+    transform: scale(1.6);
+  }
+  .ma-loader__stage {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem;
+  }
+  .ma-loader__svg {
+    width: min(68vw, 22rem);
+    height: auto;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ma-m {
+    display: none;
+    stroke: #b08a3e;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ma-m.is-on {
+    display: inline;
+  }
+  .ma-m path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .ma-m.is-on path {
+    animation: ma-draw 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+  @keyframes ma-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .ma-loader__caption {
+    position: relative;
+    min-height: 1.6em;
+    min-width: 18rem;
+    text-align: center;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.375rem;
+    color: #1c1a17;
+  }
+  .ma-c {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease-out;
+  }
+  .ma-c.is-on {
+    opacity: 1;
+    transition: opacity 0.4s ease-out 0.3s; /* old caption fades out first: no overlap */
+  }
+  .ma-loader__skip {
+    position: absolute;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    min-height: 44px;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid #e7e0d4;
+    border-radius: 999px;
+    font:
+      500 0.875rem/1 Inter,
+      system-ui,
+      sans-serif;
+    letter-spacing: 0.04em;
+    color: #6b655c;
+    background: transparent;
+    cursor: pointer;
+  }
+  .ma-loader__skip:hover {
+    color: #1c1a17;
+    border-color: #1c1a17;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ma-m.is-on path {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+    .ma-loader.is-leaving .ma-loader__svg {
+      transform: none;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    const KEY = 'ma-visited';
+    const root = document.documentElement;
+    const el = document.getElementById('ma-loader');
+    let seen;
+    try {
+      seen = sessionStorage.getItem(KEY) === '1';
+      sessionStorage.setItem(KEY, '1');
+    } catch {
+      seen = true; // storage blocked: never trap the visitor behind the loader
+    }
+    if (seen || !el) {
+      root.classList.add('ma-seen');
+      return;
+    }
+    root.classList.add('ma-loading');
+
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const MIN = 3500;
+    const MAX = 4000;
+    const STEP = 1170;
+    const start = performance.now();
+    const ms = el.querySelectorAll('.ma-m');
+    const cs = el.querySelectorAll('.ma-c');
+    let step = 0;
+    let timer = 0;
+    let done = false;
+
+    function show(i) {
+      for (let k = 0; k < ms.length; k++) {
+        ms[k].classList.toggle('is-on', k === i);
+        if (cs[k]) cs[k].classList.toggle('is-on', k === i);
+      }
+    }
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      el.classList.add('is-leaving');
+      root.classList.remove('ma-loading');
+      setTimeout(
+        function () {
+          el.hidden = true;
+          const main = document.getElementById('main');
+          if (main && document.activeElement && el.contains(document.activeElement)) main.focus();
+        },
+        reduce ? 300 : 600,
+      );
+    }
+    function tryFinish() {
+      const t = performance.now() - start;
+      if (t >= MAX) return finish();
+      if (t >= MIN && document.readyState === 'complete') return finish();
+      setTimeout(tryFinish, Math.max(50, Math.min(MIN - t, MAX - t, 200)));
+    }
+
+    show(0);
+    if (!reduce) {
+      (function next() {
+        timer = setTimeout(function () {
+          step = Math.min(step + 1, ms.length - 1);
+          show(step);
+          if (step < ms.length - 1) next();
+        }, STEP);
+      })();
+    }
+    el.querySelector('[data-skip]').addEventListener('click', finish);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') finish();
+    });
+    tryFinish();
+  })();
+</script>

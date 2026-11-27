@@ -1,0 +1,45 @@
+---
+/** FR-HM-06: the 4-step commission journey with a link to /commission (same steps as FR-CM-01). */
+const steps = [
+  {
+    n: '01',
+    title: 'Share your intention',
+    text: 'A name, a date, a feeling — tell her what the mandala is for.',
+  },
+  {
+    n: '02',
+    title: 'Choose size and colours',
+    text: 'Pick a size for your wall and a palette for your room.',
+  },
+  { n: '03', title: 'Approve the sketch', text: 'See the design in pencil before a single line of ink.' },
+  { n: '04', title: 'Receive framed art', text: 'Signed, certified and delivered ready to hang.' },
+];
+---
+
+<section class="container-page py-20 lg:py-28" aria-labelledby="commission-title">
+  <div class="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+    <div>
+      <p class="eyebrow">Commissions</p>
+      <h2 id="commission-title" class="mt-3 text-4xl sm:text-5xl">
+        A mandala that is only yours
+      </h2>
+      <p class="mt-5 max-w-md text-lg text-ink/80">
+        For a new home, a wedding, a name you love — a one-of-one piece drawn around your story.
+      </p>
+      <a href="/commission" class="btn btn-primary mt-8" data-analytics="home_commission">
+        Start a commission
+      </a>
+    </div>
+    <ol class="grid gap-px overflow-hidden rounded-image border border-hairline bg-hairline sm:grid-cols-2">
+      {steps.map((s) => (
+        <li class="bg-ivory p-6 lg:p-8">
+          <span class="font-heading text-3xl text-gold" aria-hidden="true">
+            {s.n}
+          </span>
+          <h3 class="mt-3 text-2xl">{s.title}</h3>
+          <p class="mt-2 text-muted">{s.text}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

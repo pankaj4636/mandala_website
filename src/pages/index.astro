@@ -6,6 +6,7 @@ import TrustStrip from '@/components/home/TrustStrip.astro';
 import DetailReveal from '@/components/home/DetailReveal.astro';
 import FeaturedWorks from '@/components/home/FeaturedWorks.astro';
 import ArtistSection from '@/components/home/ArtistSection.astro';
+import CommissionTeaser from '@/components/home/CommissionTeaser.astro';
 import { getFeatured, getSettings } from '@/lib/catalogue';
 import { SITE } from '@/lib/site';
 import { personLd } from '@/lib/seo';
@@ -31,4 +32,5 @@ const site = Astro.site ?? new URL('https://example.com');
   <DetailReveal artwork={signature} />
   <FeaturedWorks artworks={featured} />
   <ArtistSection />
+  <CommissionTeaser />
 </SiteLayout>

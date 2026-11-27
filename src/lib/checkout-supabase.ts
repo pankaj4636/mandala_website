@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CheckoutRepo, PaymentGateway, VariantRecord } from './checkout-service';
 import type { Offer } from './offers';
 import type { OrderSnapshot } from './order-state';
+import type { NotifyRepo } from './notify-service';
 import type { PaymentRepo } from './payment-service';
 import type { RazorpayOrderRequest } from './razorpay';
 import type { ShippingSettings } from './shipping';
@@ -281,5 +282,48 @@ export function createPaymentRepo(
       console.error(`ORDER NEEDS REVIEW: ${kind}`, { orderId, ...detail });
     },
     onPaid,
+  };
+}
+
+/** Notify-me repository (service-role client). Inserts are de-duplicated per person and target. */
+export function createNotifyRepo(db: SupabaseClient): NotifyRepo {
+  return {
+    async findVariant(variantId) {
+      const { data, error } = await db
+        .from('variants')
+        .select('stock,artwork_id,artwork:artworks!inner(status)')
+        .eq('id', variantId)
+        .maybeSingle();
+      if (error) throw new Error(`notify variant: ${error.message}`);
+      if (!data) return null;
+      const art = data.artwork as unknown as { status: string };
+      if (art.status !== 'published' && art.status !== 'sold') return null;
+      return { artworkId: data.artwork_id as string, unavailable: (data.stock as number) < 1 };
+    },
+    async findArtwork(artworkId) {
+      const { data, error } = await db.from('artworks').select('status').eq('id', artworkId).maybeSingle();
+      if (error) throw new Error(`notify artwork: ${error.message}`);
+      if (!data || (data.status !== 'published' && data.status !== 'sold')) return null;
+      return { unavailable: data.status === 'sold' };
+    },
+    async addAlert(a) {
+      let q = db
+        .from('stock_alerts')
+        .select('id')
+        .eq('email', a.email)
+        .eq('kind', a.kind)
+        .is('notified_at', null);
+      q = a.variantId
+        ? q.eq('variant_id', a.variantId)
+        : q.eq('artwork_id', a.artworkId as string).is('variant_id', null);
+      const existing = await q.limit(1);
+      if (existing.error) throw new Error(`notify lookup: ${existing.error.message}`);
+      if ((existing.data ?? []).length > 0) return false;
+      const { error } = await db
+        .from('stock_alerts')
+        .insert({ email: a.email, kind: a.kind, artwork_id: a.artworkId, variant_id: a.variantId });
+      if (error) throw new Error(`notify insert: ${error.message}`);
+      return true;
+    },
   };
 }

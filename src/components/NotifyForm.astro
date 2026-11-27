@@ -1,0 +1,78 @@
+---
+/** "Notify me" form (FR-AC-06). Posts to /api/notify; no framework, a few lines of script. */
+interface Props {
+  kind: 'back_in_stock' | 'similar';
+  artworkId: string;
+  variantId?: string;
+  heading: string;
+  button: string;
+  idSuffix: string;
+}
+const { kind, artworkId, variantId, heading, button, idSuffix } = Astro.props;
+---
+
+<form
+  class="notify mt-4 grid gap-2 rounded-image border border-hairline bg-surface p-4"
+  data-kind={kind}
+  data-artwork={artworkId}
+  data-variant={variantId ?? ''}
+  novalidate
+>
+  <label for={`n-${idSuffix}`} class="text-sm">
+    {heading}
+  </label>
+  <div class="flex gap-2">
+    <input
+      id={`n-${idSuffix}`}
+      type="email"
+      name="email"
+      autocomplete="email"
+      inputmode="email"
+      placeholder="you@example.com"
+      class="min-w-0 flex-1 rounded-image border border-hairline bg-canvas px-3 py-3 text-base"
+    />
+    <button type="submit" class="btn btn-ghost shrink-0">
+      {button}
+    </button>
+  </div>
+  <input
+    type="text"
+    name="website"
+    tabindex="-1"
+    autocomplete="off"
+    aria-hidden="true"
+    class="absolute -left-[9999px] h-0 w-0 opacity-0"
+  />
+  <p class="notify-msg min-h-5 text-sm" role="status" aria-live="polite"></p>
+</form>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form.notify').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = form.querySelector<HTMLElement>('.notify-msg');
+      const data = new FormData(form);
+      try {
+        const res = await fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: data.get('email'),
+            website: data.get('website'),
+            kind: form.dataset['kind'],
+            artworkId: form.dataset['artwork'],
+            variantId: form.dataset['variant'] || undefined,
+          }),
+        });
+        const body = (await res.json()) as { message?: string; error?: string };
+        if (msg) msg.textContent = body.message ?? body.error ?? 'Something went wrong.';
+        if (res.ok) {
+          const box = form.querySelector<HTMLInputElement>('input[name=email]');
+          if (box) box.value = '';
+        }
+      } catch {
+        if (msg) msg.textContent = 'Network problem. Please try again.';
+      }
+    });
+  });
+</script>

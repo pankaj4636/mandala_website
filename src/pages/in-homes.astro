@@ -1,0 +1,28 @@
+---
+/** /in-homes: buyer photos and reviews (FR-RV). Shows an invitation until the first approved photos exist. */
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import { getSettings } from '@/lib/catalogue';
+import { waLink } from '@/lib/whatsapp';
+
+const settings = await getSettings();
+const wa = waLink(settings.contact.whatsapp, 'Hi, I would like to share a photo of my mandala on your wall.');
+---
+
+<SiteLayout
+  title="In real homes"
+  description="Hand-drawn mandalas on real walls: photos and words from the people who bought them."
+>
+  <section class="container-page max-w-2xl py-16">
+    <p class="eyebrow">In real homes</p>
+    <h1 class="mt-3 text-5xl">In real homes</h1>
+    <p class="mt-4 text-lg text-ink/80">
+      Photos and words from the people who live with these mandalas will appear here. Bought a piece? We would
+      love to see it on your wall.
+    </p>
+    <p class="mt-6">
+      <a class="btn btn-primary" href={wa} rel="noopener">
+        Send us a photo on WhatsApp
+      </a>
+    </p>
+  </section>
+</SiteLayout>

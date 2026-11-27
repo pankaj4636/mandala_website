@@ -373,4 +373,28 @@ export default async function checks(db) {
       assert.equal((await one(db, `select expire_stale_orders(60) as n`)).n, 0);
     },
   );
+  await run('the public offers view shows only live, badged, automatic offers (FR-OF-09)', async () => {
+    const ins = (name, extra) =>
+      db.query(
+        `insert into offers (name, kind, value, ${extra.cols}) values ($1, 'percent', 10, ${extra.vals})`,
+        [name],
+      );
+    await ins('Public', { cols: 'show_badge', vals: 'true' });
+    await ins('Hidden badge', { cols: 'show_badge', vals: 'false' });
+    await ins('Coded', { cols: 'code', vals: `'SECRET10'` });
+    await ins('Members', { cols: 'members_only', vals: 'true' });
+    await ins('Ended', {
+      cols: 'starts_at, ends_at',
+      vals: `now() - interval '2 days', now() - interval '1 day'`,
+    });
+    await ins('Inactive', { cols: 'active', vals: 'false' });
+    await as('anon');
+    const { rows } = await db.query(`select name from public_offers order by name`);
+    assert.deepEqual(
+      rows.map((r) => r.name),
+      ['Public'],
+    );
+    await assert.rejects(db.query(`select code from public_offers`));
+    await assert.rejects(db.query(`select * from offers`));
+  });
 }

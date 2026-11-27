@@ -16,9 +16,10 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
 } from 'astro:env/server';
 import { runDueCampaign } from '@/lib/campaign-service';
-import { createCampaignRepo, createWelcomeRepo } from '@/lib/campaign-supabase';
+import { createCampaignRepo, createStockAlertRepo, createWelcomeRepo } from '@/lib/campaign-supabase';
 import { isCronAuthorised } from '@/lib/cron-auth';
 import { createResendSender } from '@/lib/resend';
+import { sendStockAlerts } from '@/lib/stock-alert-service';
 import { sendWelcomes } from '@/lib/welcome-service';
 
 export const prerender = false;
@@ -57,6 +58,13 @@ export const POST: APIRoute = async ({ request, site }) => {
       campaignId: 'welcome',
       artistStory: ARTIST_STORY,
     });
+    const alerts = await sendStockAlerts(createStockAlertRepo(db, PUBLIC_CLOUDINARY_CLOUD_NAME ?? ''), send, {
+      siteName: PUBLIC_SITE_NAME,
+      siteUrl,
+      whatsapp: PUBLIC_WHATSAPP_NUMBER,
+      postalAddress,
+      campaignId: 'notify-me',
+    });
     const result = await runDueCampaign(
       createCampaignRepo(db, PUBLIC_CLOUDINARY_CLOUD_NAME ?? ''),
       send,
@@ -69,7 +77,7 @@ export const POST: APIRoute = async ({ request, site }) => {
         campaignId,
       }),
     );
-    return Response.json({ ...result, welcomes });
+    return Response.json({ ...result, welcomes, alerts });
   } catch (e) {
     console.error('campaign run failed', e instanceof Error ? e.message : e);
     return new Response('error', { status: 500 });

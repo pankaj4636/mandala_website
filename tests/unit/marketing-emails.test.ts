@@ -20,6 +20,7 @@ const ctx: MarketingCtx = {
   campaignId: 'camp1',
 };
 const art = (o: Partial<EmailArtwork> = {}): EmailArtwork => ({
+  id: 'a1',
   slug: 'lotus',
   title: 'Lotus <of> Stillness',
   imageUrl: 'https://img/x.jpg',

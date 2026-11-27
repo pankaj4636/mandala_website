@@ -63,6 +63,7 @@ export function createCampaignRepo(db: SupabaseClient, cloudName: string): Campa
         const original = r.variants.find((v) => v.is_original);
         const prints = r.variants.filter((v) => !v.is_original).map((v) => v.price_paise);
         out.push({
+          id: r.id,
           slug: r.slug,
           title: r.title,
           imageUrl:
@@ -147,5 +148,33 @@ export function createWelcomeRepo(db: SupabaseClient): WelcomeRepo {
     async unclaim(subscriberId, code) {
       await db.rpc('unclaim_welcome', { p_subscriber: subscriberId, p_code: code });
     },
+  };
+}
+
+import type { StockAlertRepo } from './stock-alert-service';
+
+export function createStockAlertRepo(db: SupabaseClient, cloudName: string): StockAlertRepo {
+  const artworks = createCampaignRepo(db, cloudName);
+  return {
+    async claim(limit) {
+      const rows = must(await db.rpc('claim_stock_alerts', { p_limit: limit }), 'stock alerts') as {
+        alert_id: string;
+        email: string;
+        kind: 'back_in_stock' | 'similar';
+        artwork_id: string;
+        variant_label: string | null;
+      }[];
+      return rows.map((r) => ({
+        alertId: r.alert_id,
+        email: r.email,
+        kind: r.kind,
+        artworkId: r.artwork_id,
+        variantLabel: r.variant_label,
+      }));
+    },
+    async unclaim(alertId) {
+      await db.rpc('unclaim_stock_alert', { p_alert: alertId });
+    },
+    loadArtworks: artworks.loadArtworks,
   };
 }

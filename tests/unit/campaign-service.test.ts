@@ -5,6 +5,7 @@ import type { Email } from '@/lib/order-emails';
 import type { EmailArtwork, MarketingCtx } from '@/lib/marketing-emails';
 
 const art: EmailArtwork = {
+  id: 'a1',
   slug: 'lotus',
   title: 'Lotus',
   imageUrl: null,

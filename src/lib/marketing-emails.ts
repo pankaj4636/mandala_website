@@ -7,6 +7,7 @@ import { formatINR } from './money';
 import { signToken } from './signed-token';
 
 export interface EmailArtwork {
+  id: string;
   slug: string;
   title: string;
   imageUrl: string | null;
@@ -203,4 +204,47 @@ ${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
   };
+}
+
+/** One-time reply to a "Notify me" request (FR-EM-13). Sent because the person asked, so no list headers. */
+export function stockAlertEmail(
+  kind: 'back_in_stock' | 'similar',
+  a: EmailArtwork,
+  to: string,
+  variantLabel: string | null,
+  ctx: Omit<MarketingCtx, 'tokenSecret'>,
+): Email {
+  const heading =
+    kind === 'back_in_stock'
+      ? `${a.title}${variantLabel ? ` (${variantLabel})` : ''} is back in stock`
+      : `A new piece you might love: ${a.title}`;
+  const intro =
+    kind === 'back_in_stock'
+      ? 'You asked us to let you know. Prints can sell out again, so do not wait too long.'
+      : 'You asked to hear about similar pieces. This one is from the same series.';
+  const href = utm(`${base(ctx.siteUrl)}/collection/${a.slug}`, ctx.campaignId, a.slug);
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#faf7f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f2"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:Helvetica,Arial,sans-serif;color:#2b2622">
+<tr><td style="padding:0 24px 8px"><p style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#8a6a2a;margin:0">${escapeHtml(ctx.siteName)}</p>
+<h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:normal;margin:12px 0 12px">${escapeHtml(heading)}</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 20px">${escapeHtml(intro)}</p></td></tr>
+<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${artworkBlock(a, ctx as MarketingCtx)}</table></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#6b625a">
+You asked us to email you about this piece. This is a one-time message and we will not add you to any list.<br>
+${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [
+    heading,
+    '',
+    intro,
+    '',
+    a.title,
+    priceLine(a),
+    href,
+    '',
+    'You asked us to email you about this piece. This is a one-time message.',
+    `${ctx.siteName} · ${ctx.postalAddress}`,
+  ].join('\n');
+  return { to, subject: heading, html, text };
 }

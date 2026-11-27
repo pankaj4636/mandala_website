@@ -448,6 +448,55 @@ export default async function checks(db) {
       assert.equal((await db.query(`select * from claim_welcome(10, 5)`)).rows.length, 1);
     },
   );
+  await run(
+    'notify-me: back in stock and similar-piece alerts fire once, only when true (FR-EM-13)',
+    async () => {
+      await db.query(`delete from stock_alerts`);
+      const ser = await one(db, `insert into series (slug, name) values ('na-s', 'Na') returning id`);
+      const mk = (slug, status) =>
+        one(
+          db,
+          `insert into artworks (slug, title, status, series_id) values ($1, $1, $2::artwork_status, $3) returning id`,
+          [slug, status, ser.id],
+        );
+      const sold = await mk('na-sold', 'sold');
+      const printed = await mk('na-print', 'published');
+      const v = await one(
+        db,
+        `insert into variants (artwork_id, label, price_paise, stock, size_band, is_original) values ($1, 'A4 print', 100, 0, 'S', false) returning id`,
+        [printed.id],
+      );
+      await db.query(
+        `insert into stock_alerts (email, artwork_id, variant_id, kind) values ('s1@x.in', $1, $2, 'back_in_stock')`,
+        [printed.id, v.id],
+      );
+      await db.query(`insert into stock_alerts (email, artwork_id, kind) values ('s2@x.in', $1, 'similar')`, [
+        sold.id,
+      ]);
+      // now() is fixed inside the test's transaction, so place the requests an hour ahead to get a real order
+      await db.query(`update stock_alerts set created_at = now() + interval '1 hour'`);
+      assert.equal((await db.query(`select * from claim_stock_alerts(10)`)).rows.length, 0); // nothing true yet
+      await db.query(`update variants set stock = 3 where id = $1`, [v.id]);
+      const a = await db.query(`select * from claim_stock_alerts(10)`);
+      assert.deepEqual(
+        a.rows.map((r) => [r.email, r.kind, r.variant_label]),
+        [['s1@x.in', 'back_in_stock', 'A4 print']],
+      );
+      assert.equal((await db.query(`select * from claim_stock_alerts(10)`)).rows.length, 0); // never twice
+      const fresh = await mk('na-new', 'draft');
+      await db.query(
+        `update artworks set status = 'published', first_published_at = now() + interval '2 hours' where id = $1`,
+        [fresh.id],
+      );
+      const b = await db.query(`select * from claim_stock_alerts(10)`);
+      assert.deepEqual(
+        b.rows.map((r) => [r.email, r.kind]),
+        [['s2@x.in', 'similar']],
+      );
+      await db.query(`select unclaim_stock_alert($1)`, [b.rows[0].alert_id]);
+      assert.equal((await db.query(`select * from claim_stock_alerts(10)`)).rows.length, 1);
+    },
+  );
   await run('the public offers view shows only live, badged, automatic offers (FR-OF-09)', async () => {
     const ins = (name, extra) =>
       db.query(

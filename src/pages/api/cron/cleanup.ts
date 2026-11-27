@@ -6,7 +6,7 @@ import { isCronAuthorised } from '@/lib/cron-auth';
 
 export const prerender = false;
 
-/** POST /api/cron/cleanup: frees expired holds and cancels abandoned unpaid orders (FR-CO-06). Called every 5 minutes. */
+/** POST /api/cron/cleanup: frees expired holds, cancels abandoned unpaid orders (FR-CO-06) and purges accounts deleted over a day ago (FR-AC-09). Called every 5 minutes. */
 export const POST: APIRoute = async ({ request }) => {
   if (!isCronAuthorised(request.headers.get('authorization'), CRON_SECRET))
     return new Response('unauthorised', { status: 401 });
@@ -15,10 +15,11 @@ export const POST: APIRoute = async ({ request }) => {
   const db = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false },
   });
-  const { data, error } = await db.rpc('expire_stale_orders', { p_minutes: 60 });
-  if (error) {
-    console.error('cleanup failed', error.message);
+  const orders = await db.rpc('expire_stale_orders', { p_minutes: 60 });
+  const accounts = await db.rpc('purge_deleted_customers', { p_hours: 24 });
+  if (orders.error || accounts.error) {
+    console.error('cleanup failed', orders.error?.message, accounts.error?.message);
     return new Response('error', { status: 500 });
   }
-  return Response.json({ cancelled: data });
+  return Response.json({ cancelledOrders: orders.data, purgedAccounts: accounts.data });
 };

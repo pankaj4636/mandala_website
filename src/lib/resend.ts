@@ -20,6 +20,7 @@ export function createResendSender(
         subject: e.subject,
         html: e.html,
         text: e.text,
+        ...(e.headers ? { headers: e.headers } : {}),
       }),
     });
     if (!res.ok) throw new Error(`Resend ${res.status}`);

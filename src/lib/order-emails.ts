@@ -10,6 +10,8 @@ export interface Email {
   subject: string;
   html: string;
   text: string;
+  /** extra headers, e.g. List-Unsubscribe on marketing mail */
+  headers?: Record<string, string>;
 }
 
 export const escapeHtml = (s: string): string =>

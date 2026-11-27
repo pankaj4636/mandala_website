@@ -1,0 +1,143 @@
+/**
+ * Marketing emails (FR-EM-03, FR-EM-07, FR-EM-14). Table layout with inline styles for Gmail, Outlook and
+ * Apple Mail; every dynamic value is escaped; one-click unsubscribe headers and a footer on every send.
+ */
+import { escapeHtml, type Email } from './order-emails';
+import { formatINR } from './money';
+import { signToken } from './signed-token';
+
+export interface EmailArtwork {
+  slug: string;
+  title: string;
+  imageUrl: string | null;
+  imageAlt: string;
+  size: string | null;
+  medium: string | null;
+  /** plain text, already stripped of HTML */
+  storyExcerpt: string;
+  /** price of the original, or null if prints only */
+  originalPricePaise: number | null;
+  printFromPaise: number | null;
+}
+
+export interface MarketingCtx {
+  siteName: string;
+  siteUrl: string;
+  whatsapp: string;
+  /** postal contact required in the footer (FR-EM-07) */
+  postalAddress: string;
+  tokenSecret: string;
+  campaignId: string;
+}
+
+export interface Recipient {
+  subscriberId: string;
+  email: string;
+}
+
+const base = (u: string) => u.replace(/\/+$/, '');
+
+export function utm(url: string, campaignId: string, content: string): string {
+  const u = new URL(url);
+  u.searchParams.set('utm_source', 'email');
+  u.searchParams.set('utm_medium', 'campaign');
+  u.searchParams.set('utm_campaign', campaignId);
+  u.searchParams.set('utm_content', content);
+  return u.toString();
+}
+
+/** Signed one-click links, valid for a year, usable without logging in (NFR-PR-06). */
+export async function unsubscribeLinks(ctx: MarketingCtx, subscriberId: string, now = Date.now()) {
+  const exp = Math.floor(now / 1000) + 365 * 24 * 3600;
+  const [u, p] = await Promise.all([
+    signToken({ sub: subscriberId, purpose: 'unsubscribe', exp }, ctx.tokenSecret),
+    signToken({ sub: subscriberId, purpose: 'preferences', exp }, ctx.tokenSecret),
+  ]);
+  return {
+    unsubscribe: `${base(ctx.siteUrl)}/unsubscribe?t=${encodeURIComponent(u)}`,
+    preferences: `${base(ctx.siteUrl)}/preferences?t=${encodeURIComponent(p)}`,
+  };
+}
+
+const priceLine = (a: EmailArtwork): string =>
+  a.originalPricePaise !== null
+    ? `Original, one of one · ${formatINR(a.originalPricePaise)}`
+    : a.printFromPaise !== null
+      ? `Prints from ${formatINR(a.printFromPaise)}`
+      : '';
+
+function artworkBlock(a: EmailArtwork, ctx: MarketingCtx): string {
+  const href = utm(`${base(ctx.siteUrl)}/collection/${a.slug}`, ctx.campaignId, a.slug);
+  const meta = [a.size, a.medium].filter(Boolean).join(' · ');
+  return `<tr><td style="padding:0 0 28px">
+${a.imageUrl ? `<a href="${escapeHtml(href)}"><img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.imageAlt)}" width="552" style="display:block;width:100%;max-width:552px;height:auto;border:0"></a>` : ''}
+<h2 style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:normal;margin:16px 0 4px;color:#2b2622">${escapeHtml(a.title)}</h2>
+${meta ? `<p style="margin:0 0 8px;font-size:14px;color:#6b625a">${escapeHtml(meta)}</p>` : ''}
+${a.storyExcerpt ? `<p style="margin:0 0 8px;font-size:16px;line-height:1.5;color:#2b2622">${escapeHtml(a.storyExcerpt)}</p>` : ''}
+<p style="margin:0 0 16px;font-size:16px;color:#2b2622">${escapeHtml(priceLine(a))}</p>
+<a href="${escapeHtml(href)}" style="display:inline-block;background:#8a6a2a;color:#faf7f2;text-decoration:none;padding:12px 22px;border-radius:999px;font-size:15px">View the artwork</a>
+</td></tr>`;
+}
+
+export function newArtworkSubject(artworks: readonly EmailArtwork[]): string {
+  if (artworks.length === 1) return `New mandala: ${artworks[0]?.title ?? ''}`;
+  return `${artworks.length} new mandalas`;
+}
+
+/** One email per recipient; the same builder serves a single artwork or a combined window (FR-EM-05). */
+export async function newArtworkEmail(
+  artworks: readonly EmailArtwork[],
+  r: Recipient,
+  ctx: MarketingCtx,
+): Promise<Email> {
+  const links = await unsubscribeLinks(ctx, r.subscriberId);
+  const subject = newArtworkSubject(artworks);
+  const wa = `https://wa.me/${ctx.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi, I saw ${artworks.length === 1 ? artworks[0]?.title : 'the new mandalas'} and would like to know more.`)}`;
+  const heading =
+    artworks.length === 1 ? 'A new mandala is ready' : `${artworks.length} new mandalas are ready`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#faf7f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f2"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:Helvetica,Arial,sans-serif;color:#2b2622">
+<tr><td style="padding:0 24px 8px"><p style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#8a6a2a;margin:0">${escapeHtml(ctx.siteName)}</p>
+<h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:normal;margin:12px 0 24px">${escapeHtml(heading)}</h1></td></tr>
+<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${artworks.map((a) => artworkBlock(a, ctx)).join('')}</table></td></tr>
+<tr><td style="padding:0 24px 24px"><a href="${escapeHtml(wa)}" style="color:#8a6a2a;font-size:15px">Questions? Message us on WhatsApp</a></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#6b625a">
+You are receiving this because you asked to hear about new artworks.<br>
+<a href="${escapeHtml(links.preferences)}" style="color:#6b625a">Email preferences</a> · <a href="${escapeHtml(links.unsubscribe)}" style="color:#6b625a">Unsubscribe</a><br>
+${escapeHtml(ctx.siteName)} · ${escapeHtml(ctx.postalAddress)}</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [
+    heading,
+    '',
+    ...artworks
+      .flatMap((a) => [
+        a.title,
+        [a.size, a.medium].filter(Boolean).join(' · '),
+        a.storyExcerpt,
+        priceLine(a),
+        utm(`${base(ctx.siteUrl)}/collection/${a.slug}`, ctx.campaignId, a.slug),
+        '',
+      ])
+      .filter((x, i, arr) => !(x === '' && arr[i - 1] === '')),
+    `WhatsApp: ${wa}`,
+    '',
+    `Email preferences: ${links.preferences}`,
+    `Unsubscribe: ${links.unsubscribe}`,
+    `${ctx.siteName} · ${ctx.postalAddress}`,
+  ].join('\n');
+  return {
+    to: r.email,
+    subject,
+    html,
+    text,
+    headers: {
+      'List-Unsubscribe': `<${links.unsubscribe}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
+}
+
+/** FR-EM-14: Gmail clips messages over about 102 KB, so stay safely under 100 KB. */
+export const MAX_EMAIL_BYTES = 100 * 1024;
+export const emailBytes = (e: Email): number => new TextEncoder().encode(e.html).length;

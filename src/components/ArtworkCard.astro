@@ -23,15 +23,19 @@ const price = fromPricePaise(a);
 const hasPrints = a.variants.some((v) => !v.isOriginal);
 const size = a.widthCm && a.heightCm ? `${a.widthCm} × ${a.heightCm} cm` : null;
 const tag = sold ? 'Sold' : original && original.stock > 0 ? 'Original · one of one' : 'Print';
-const priceLabel = sold
-  ? hasPrints
-    ? `Prints from ${formatINR(price ?? 0)}`
-    : 'Order a similar piece'
-  : price !== null
-    ? original && !hasPrints
-      ? formatINR(original.pricePaise)
-      : `From ${formatINR(price)}`
-    : '';
+const availableOriginal = original && original.stock > 0 ? original : null;
+const printFrom = hasPrints
+  ? Math.min(...a.variants.filter((v) => !v.isOriginal).map((v) => v.pricePaise))
+  : null;
+// Originals show their own price; prints are a secondary line (never "From ₹1,800" on a ₹32,000 original).
+const priceLabel = availableOriginal
+  ? formatINR(availableOriginal.pricePaise)
+  : sold && !hasPrints
+    ? 'Order a similar piece'
+    : price !== null
+      ? `From ${formatINR(printFrom ?? price)}`
+      : '';
+const subPrice = availableOriginal && printFrom !== null ? `Prints from ${formatINR(printFrom)}` : null;
 const Heading = headingLevel;
 ---
 
@@ -66,7 +70,10 @@ const Heading = headingLevel;
           </p>
         )}
       </div>
-      <p class="shrink-0 text-[0.9375rem] tabular-nums">{priceLabel}</p>
+      <div class="shrink-0 text-right">
+        <p class="text-[0.9375rem] tabular-nums">{priceLabel}</p>
+        {subPrice && <p class="mt-1 text-xs text-muted tabular-nums">{subPrice}</p>}
+      </div>
     </div>
   </a>
 </article>

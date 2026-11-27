@@ -7,6 +7,7 @@ import type { CheckoutRepo, PaymentGateway, VariantRecord } from './checkout-ser
 import type { Offer } from './offers';
 import type { OrderSnapshot } from './order-state';
 import type { NotifyRepo } from './notify-service';
+import type { SubscriberRepo } from './unsubscribe-service';
 import type { PaymentRepo } from './payment-service';
 import type { RazorpayOrderRequest } from './razorpay';
 import type { ShippingSettings } from './shipping';
@@ -324,6 +325,35 @@ export function createNotifyRepo(db: SupabaseClient): NotifyRepo {
         .insert({ email: a.email, kind: a.kind, artwork_id: a.artworkId, variant_id: a.variantId });
       if (error) throw new Error(`notify insert: ${error.message}`);
       return true;
+    },
+  };
+}
+
+/** Subscriber repository for unsubscribe links (service-role client). */
+export function createSubscriberRepo(db: SupabaseClient): SubscriberRepo {
+  return {
+    async unsubscribe(id) {
+      // the database trigger switches every marketing flag off and keeps it off (NFR-PR-06)
+      const { error } = await db
+        .from('email_subscribers')
+        .update({ unsubscribed_at: new Date().toISOString() })
+        .eq('id', id)
+        .is('unsubscribed_at', null);
+      if (error) throw new Error(`unsubscribe: ${error.message}`);
+    },
+    async getPrefs(id) {
+      const { data, error } = await db
+        .from('email_subscribers')
+        .select('new_artworks,offers,newsletter')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw new Error(`prefs: ${error.message}`);
+      return data as { new_artworks: boolean; offers: boolean; newsletter: boolean } | null;
+    },
+    async turnOff(id, switches) {
+      const patch = Object.fromEntries(switches.map((s) => [s, false]));
+      const { error } = await db.from('email_subscribers').update(patch).eq('id', id);
+      if (error) throw new Error(`turn off: ${error.message}`);
     },
   };
 }

@@ -1,0 +1,76 @@
+---
+/**
+ * /unsubscribe?t=token (FR-EM-07). GET only shows a confirm button, because mail scanners prefetch links.
+ * POST (the button, or a mail client's one-click request) performs the unsubscribe.
+ */
+import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { EMAIL_TOKEN_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import { createSubscriberRepo } from '@/lib/checkout-supabase';
+import { signToken } from '@/lib/signed-token';
+import { checkToken, unsubscribeNow } from '@/lib/unsubscribe-service';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+const token = Astro.url.searchParams.get('t');
+let result: { ok: boolean; message: string } | null = null;
+if (Astro.request.method === 'POST') {
+  if (!PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    result = {
+      ok: false,
+      message: 'Unsubscribing is not switched on yet. Please reply to the email and we will remove you.',
+    };
+  } else {
+    const db = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false },
+    });
+    result = await unsubscribeNow(token, EMAIL_TOKEN_SECRET, createSubscriberRepo(db));
+  }
+}
+const check = result ? null : await checkToken(token, EMAIL_TOKEN_SECRET, 'unsubscribe');
+const valid = result ? result.ok : check?.ok === true;
+// a short-lived preferences token, so the "choose which emails" link works from a valid unsubscribe link
+const prefsToken =
+  check?.ok && EMAIL_TOKEN_SECRET
+    ? await signToken(
+        { sub: check.subscriberId, purpose: 'preferences', exp: Math.floor(Date.now() / 1000) + 3600 },
+        EMAIL_TOKEN_SECRET,
+      )
+    : null;
+---
+
+<SiteLayout title="Unsubscribe" description="Stop marketing emails." noindex>
+  <section class="container-page max-w-xl py-16">
+    <h1 class="text-4xl">Unsubscribe</h1>
+    {result ? (
+      <p class="mt-6 text-lg" role="status">
+        {result.message}
+      </p>
+    ) : valid ? (
+      <form method="post" class="mt-6">
+        <p class="text-lg">Stop all marketing emails from us? Order emails will still be sent.</p>
+        <button type="submit" class="btn btn-primary mt-6">
+          Yes, unsubscribe me
+        </button>
+        <p class="mt-4 text-sm text-muted">
+          Or{' '}
+          <a
+            class="underline underline-offset-4"
+            href={`/preferences?t=${encodeURIComponent(prefsToken ?? '')}`}
+          >
+            choose which emails you get
+          </a>
+          .
+        </p>
+      </form>
+    ) : (
+      <p class="mt-6 text-lg">
+        This link is not valid or has expired. Use the link in your most recent email, or reply to it and we
+        will remove you.
+      </p>
+    )}
+  </section>
+</SiteLayout>

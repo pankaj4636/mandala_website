@@ -1,0 +1,83 @@
+---
+/** /preferences?t=token (FR-EM-07). Lists the switches that are on and lets the person turn them off, no login. */
+import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { EMAIL_TOKEN_SECRET, SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import { createSubscriberRepo } from '@/lib/checkout-supabase';
+import { checkToken, updatePreferences, type Prefs } from '@/lib/unsubscribe-service';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+const token = Astro.url.searchParams.get('t');
+const configured = Boolean(PUBLIC_SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+const db = configured
+  ? createClient(PUBLIC_SUPABASE_URL ?? '', SUPABASE_SERVICE_ROLE_KEY ?? '', {
+      auth: { persistSession: false },
+    })
+  : null;
+const repo = db ? createSubscriberRepo(db) : null;
+
+let message: string | null = null;
+if (Astro.request.method === 'POST' && repo) {
+  const form = await Astro.request.formData();
+  const r = await updatePreferences(token, EMAIL_TOKEN_SECRET, form.getAll('keep'), repo);
+  message = r.message;
+}
+const check = await checkToken(token, EMAIL_TOKEN_SECRET, 'preferences');
+const prefs: Prefs | null = check.ok && repo ? await repo.getPrefs(check.subscriberId) : null;
+const rows: { key: keyof Prefs; label: string }[] = [
+  { key: 'new_artworks', label: 'New artworks' },
+  { key: 'offers', label: 'Offers and discount codes' },
+  { key: 'newsletter', label: 'Newsletter' },
+];
+---
+
+<SiteLayout title="Email preferences" description="Choose which emails you receive." noindex>
+  <section class="container-page max-w-xl py-16">
+    <h1 class="text-4xl">Email preferences</h1>
+    {message && (
+      <p class="mt-6 text-lg" role="status">
+        {message}
+      </p>
+    )}
+    {prefs ? (
+      <form method="post" class="mt-6">
+        <p class="text-muted">
+          Untick what you no longer want. Order emails are always sent. To start receiving something again,
+          switch it on in{' '}
+          <a class="underline underline-offset-4" href="/account">
+            your account
+          </a>
+          .
+        </p>
+        <div class="mt-4 grid">
+          {rows.map((r) => (
+            <label class="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                name="keep"
+                value={r.key}
+                checked={prefs[r.key]}
+                disabled={!prefs[r.key]}
+                class="size-5"
+              />{' '}
+              {r.label}
+              {!prefs[r.key] && <span class="text-sm text-muted">(off)</span>}
+            </label>
+          ))}
+        </div>
+        <button type="submit" class="btn btn-primary mt-6">
+          Save
+        </button>
+      </form>
+    ) : (
+      <p class="mt-6 text-lg">
+        This link is not valid or has expired. Use the link in your most recent email, or sign in to change
+        your email choices.
+      </p>
+    )}
+  </section>
+</SiteLayout>

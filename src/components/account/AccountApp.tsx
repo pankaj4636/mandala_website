@@ -6,7 +6,7 @@ import { clearPrefill, loadPrefill, savePrefill } from '@/lib/prefill';
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import { getBrowserClient } from '@/lib/supabase-browser';
-import { AddressBook, ProfileTab, WishlistTab } from './AccountExtras';
+import { AddressBook, CommissionsHistory, ProfileTab, WishlistTab } from './AccountExtras';
 
 interface Props {
   supabaseUrl: string;
@@ -175,7 +175,7 @@ function SignIn({ db, googleEnabled }: { db: SupabaseClient; googleEnabled: bool
 function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'orders' | 'wishlist' | 'addresses' | 'profile'>('orders');
+  const [tab, setTab] = useState<'orders' | 'commissions' | 'wishlist' | 'addresses' | 'profile'>('orders');
 
   useEffect(() => {
     let live = true;
@@ -258,7 +258,7 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
         </button>
       </div>
       <div role="tablist" aria-label="Account sections" class="mt-6 flex gap-2 border-b border-hairline">
-        {(['orders', 'wishlist', 'addresses', 'profile'] as const).map((t) => (
+        {(['orders', 'commissions', 'wishlist', 'addresses', 'profile'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -269,14 +269,21 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
           >
             {t === 'orders'
               ? 'Orders'
-              : t === 'wishlist'
-                ? 'Wishlist'
-                : t === 'addresses'
-                  ? 'Addresses'
-                  : 'Profile and privacy'}
+              : t === 'commissions'
+                ? 'Commissions'
+                : t === 'wishlist'
+                  ? 'Wishlist'
+                  : t === 'addresses'
+                    ? 'Addresses'
+                    : 'Profile and privacy'}
           </button>
         ))}
       </div>
+      {tab === 'commissions' && (
+        <div class="mt-8">
+          <CommissionsHistory db={db} />
+        </div>
+      )}
       {tab === 'wishlist' && (
         <div class="mt-8">
           <WishlistTab db={db} />

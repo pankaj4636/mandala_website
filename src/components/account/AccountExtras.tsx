@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'preact/hooks';
+import { balancePaise, describeCommission, type CommissionHistoryRow } from '@/lib/account-commissions';
+import { formatINR } from '@/lib/money';
 import { clearPrefill, savePrefill } from '@/lib/prefill';
 import { loadWishlist, mergeWishlists, saveWishlist, toInsert } from '@/lib/wishlist';
 import { INDIAN_STATES, cleanCheckout, normalisePhone, validateCheckout } from '@/lib/checkout-form';
@@ -433,5 +435,67 @@ export function WishlistTab({ db }: { db: SupabaseClient }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+export function CommissionsHistory({ db }: { db: SupabaseClient }) {
+  const [rows, setRows] = useState<CommissionHistoryRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const cust = await db.rpc('ensure_customer'); // also links earlier requests made with this email
+      if (cust.error) return setError('Please sign in again.');
+      const { data, error: err } = await db
+        .from('commissions')
+        .select('id,ref,status,occasion,size,quote_paise,advance_paise,created_at')
+        .order('created_at', { ascending: false });
+      if (err) return setError('We could not load your commissions.');
+      setRows((data ?? []) as CommissionHistoryRow[]);
+    })();
+  }, []);
+  if (error)
+    return (
+      <p role="alert" class="text-[#a33a2a]">
+        {error}
+      </p>
+    );
+  if (!rows) return <p>Loading…</p>;
+  if (rows.length === 0)
+    return (
+      <p>
+        You have not asked for a commission yet.{' '}
+        <a class="underline" href="/commission">
+          Start one
+        </a>
+        .
+      </p>
+    );
+  return (
+    <ul class="grid gap-4">
+      {rows.map((r) => {
+        const step = describeCommission(r.status);
+        const balance = balancePaise(r);
+        return (
+          <li key={r.id} class="rounded-image border border-hairline p-4">
+            <p class="flex flex-wrap justify-between gap-2">
+              <strong>{r.ref}</strong>
+              <span>{step.label}</span>
+            </p>
+            <p class="text-sm text-muted">
+              {new Date(r.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+              {r.occasion ? ` · ${r.occasion}` : ''}
+              {r.size ? ` · ${r.size}` : ''}
+            </p>
+            <p class="mt-2 text-sm">{step.next}</p>
+            {r.quote_paise ? (
+              <p class="mt-2 text-sm tabular-nums">
+                Quote {formatINR(r.quote_paise)}
+                {balance !== null && balance !== r.quote_paise ? ` · still to pay ${formatINR(balance)}` : ''}
+              </p>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

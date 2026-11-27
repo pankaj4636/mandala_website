@@ -597,6 +597,29 @@ export default async function checks(db) {
       await db.query(`select unclaim_abandoned_cart($1)`, [again]);
     },
   );
+  await run('signing in links earlier commission requests made with the same email (FR-AC-08)', async () => {
+    await db.query(`delete from commissions`);
+    const c = await one(
+      db,
+      `insert into commissions (name, phone, email) values ('A', '9999999999', 'link-me@x.in') returning id`,
+    );
+    const other = await one(
+      db,
+      `insert into commissions (name, phone, email) values ('B', '9999999999', 'someone-else@x.in') returning id`,
+    );
+    const u = await one(db, `insert into auth.users (email) values ('link-me@x.in') returning id`);
+    await as('authenticated', u.id);
+    const cid = (await one(db, `select ensure_customer() as id`)).id;
+    await db.exec('reset role');
+    assert.equal(
+      (await one(db, `select customer_id from commissions where id = $1`, [c.id])).customer_id,
+      cid,
+    );
+    assert.equal(
+      (await one(db, `select customer_id from commissions where id = $1`, [other.id])).customer_id,
+      null,
+    );
+  });
   await run('email events move a send forward once and count each level once (FR-EM-09)', async () => {
     await db.query(`delete from email_campaigns`);
     await db.query(`delete from email_subscribers`);

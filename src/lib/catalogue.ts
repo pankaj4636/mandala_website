@@ -6,7 +6,8 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from 'astro:env/client';
-import { fixtureArtworks, fixtureSettings } from '@/data/fixtures';
+import { fixtureArtworks, fixtureOffers, fixtureSettings } from '@/data/fixtures';
+import type { Offer } from './offers';
 import type { Artwork, ArtworkImage, SiteSettings, Variant } from './types';
 
 let client: SupabaseClient | null | undefined;
@@ -163,4 +164,52 @@ export async function getFeatured(limit = 4): Promise<Artwork[]> {
     .filter((a): a is Artwork => Boolean(a));
   const rest = all.filter((a) => a.featured && !chosen.includes(a));
   return [...chosen, ...rest].slice(0, limit);
+}
+
+interface PublicOfferRow {
+  id: string;
+  name: string;
+  kind: Offer['kind'];
+  value: number;
+  buy_n: number | null;
+  max_discount_paise: number | null;
+  min_order_paise: number;
+  scope: Offer['scope'];
+  scope_ids: string[];
+  include_originals: boolean;
+  first_order_only: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+let offersCache: Promise<Offer[]> | undefined;
+
+/** Live automatic offers the artist chose to badge (FR-OF-09). Read through the public_offers view. */
+export function getPublicOffers(): Promise<Offer[]> {
+  offersCache ??= (async () => {
+    const supabase = db();
+    if (!supabase) return fixtureOffers;
+    const { data, error } = await supabase.from('public_offers').select('*');
+    if (error) throw new Error(`Loading offers failed: ${error.message}`);
+    return (data as unknown as PublicOfferRow[]).map<Offer>((o) => ({
+      id: o.id,
+      name: o.name,
+      code: null,
+      kind: o.kind,
+      value: o.value,
+      buyN: o.buy_n,
+      maxDiscountPaise: o.max_discount_paise,
+      minOrderPaise: o.min_order_paise,
+      scope: o.scope,
+      scopeIds: o.scope_ids,
+      includeOriginals: o.include_originals,
+      firstOrderOnly: o.first_order_only,
+      membersOnly: false,
+      customerId: null,
+      startsAt: o.starts_at ? new Date(o.starts_at) : null,
+      endsAt: o.ends_at ? new Date(o.ends_at) : null,
+      active: true,
+    }));
+  })();
+  return offersCache;
 }

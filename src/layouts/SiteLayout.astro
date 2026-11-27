@@ -5,6 +5,7 @@ import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
 import WhatsAppButton from '@/components/WhatsAppButton.astro';
 import MandalaLoader from '@/components/MandalaLoader.astro';
+import AnnouncementBar from '@/components/AnnouncementBar.astro';
 import TransitionMandala from '@/components/TransitionMandala.astro';
 import { getSettings } from '@/lib/catalogue';
 import type { WaContext } from '@/lib/whatsapp';
@@ -27,7 +28,10 @@ const settings = await getSettings();
     <TransitionMandala />
     <slot name="before" />
   </Fragment>
-  <SiteHeader slot="header" />
+  <Fragment slot="header">
+    <AnnouncementBar announcement={settings.announcement} />
+    <SiteHeader />
+  </Fragment>
   <slot />
   <SiteFooter slot="footer" settings={settings} />
   <Fragment slot="after">

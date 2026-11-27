@@ -13,6 +13,8 @@ export interface OfferBadge {
   /** one-unit price after the offer, for the artwork page; null when it can't be shown honestly */
   discountedPaise: Paise | null;
   originalPaise: Paise | null;
+  /** the option the one-unit price refers to, e.g. "A3 print" */
+  variantLabel: string | null;
 }
 
 const lineFor = (a: Artwork, v: Variant, qty = 1): CartLine => ({
@@ -73,6 +75,7 @@ export function badgeFor(artwork: Artwork, offers: readonly Offer[], now: Date):
     offerName: pick.offer.name,
     discountedPaise: single ? pick.variant.pricePaise - pick.saving : null,
     originalPaise: single ? pick.variant.pricePaise : null,
+    variantLabel: single ? pick.variant.label : null,
   };
 }
 

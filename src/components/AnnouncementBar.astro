@@ -1,0 +1,23 @@
+---
+/** Optional announcement bar (FR-OF-09): admin text, optional link and date window. Server-rendered at build. */
+import { announcementLive } from '@/lib/offer-badge';
+import type { SiteSettings } from '@/lib/types';
+
+interface Props {
+  announcement: SiteSettings['announcement'];
+}
+const { announcement: a } = Astro.props;
+const live = announcementLive(a, new Date());
+---
+
+{live && (
+  <div class="bg-ink px-4 py-2 text-center text-sm text-ivory" role="region" aria-label="Announcement">
+    {a.link ? (
+      <a href={a.link} class="underline-offset-4 hover:underline">
+        {a.text}
+      </a>
+    ) : (
+      a.text
+    )}
+  </div>
+)}

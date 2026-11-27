@@ -47,6 +47,7 @@ describe('badgeFor', () => {
       offerName: 'Festive',
       discountedPaise: 162000,
       originalPaise: 180000,
+      variantLabel: 'A4 print',
     });
   });
   it('does not badge when nothing in stock qualifies (prints sold out, offer prints-only)', () => {

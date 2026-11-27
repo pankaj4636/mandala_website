@@ -9,7 +9,8 @@ import ArtworkImage from '@/components/ArtworkImage.astro';
 import ArtworkCard from '@/components/ArtworkCard.astro';
 import Icon from '@/components/icons/Icon.astro';
 import { PUBLIC_CLOUDINARY_CLOUD_NAME } from 'astro:env/client';
-import { getArtwork, getArtworks, getSettings } from '@/lib/catalogue';
+import { getArtwork, getArtworks, getPublicOffers, getSettings } from '@/lib/catalogue';
+import { badgeFor } from '@/lib/offer-badge';
 import { imageUrl } from '@/lib/cloudinary';
 import { dimensionsLabel, excerpt, hoursLabel } from '@/lib/format';
 import { formatINR } from '@/lib/money';
@@ -68,6 +69,7 @@ const liveLink = waLink(
   waMessage({ page: 'see-it-live', title: a.title, url: pageUrl }),
 );
 const related = relatedArtworks(a, all, 4);
+const offerBadge = sold ? null : badgeFor(a, await getPublicOffers(), new Date());
 const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} — handmade mandala art.`);
 ---
 
@@ -134,13 +136,33 @@ const description = a.seoDescription ?? (excerpt(a.storyHtml) || `${a.title} —
             </a>
           </div>
         ) : (
-          <p class="mt-5 text-3xl tabular-nums">
-            {original && original.stock > 0
-              ? formatINR(original.pricePaise)
-              : prints[0]
-                ? `From ${formatINR(Math.min(...prints.map((p) => p.pricePaise)))}`
-                : ''}
-          </p>
+          <>
+            <p class="mt-5 text-3xl tabular-nums">
+              {original && original.stock > 0
+                ? formatINR(original.pricePaise)
+                : prints[0]
+                  ? `From ${formatINR(Math.min(...prints.map((p) => p.pricePaise)))}`
+                  : ''}
+            </p>
+            {offerBadge && (
+              <p class="mt-2 text-[0.9375rem]">
+                <span class="rounded-pill bg-gold-text px-2.5 py-1 text-xs font-medium tracking-wide text-ivory uppercase">
+                  {offerBadge.label}
+                </span>{' '}
+                <span class="text-muted">{offerBadge.offerName}</span>
+                {offerBadge.discountedPaise !== null && offerBadge.originalPaise !== null && (
+                  <span class="block pt-1 text-muted">
+                    Now{' '}
+                    <strong class="font-medium text-ink tabular-nums">
+                      {formatINR(offerBadge.discountedPaise)}
+                    </strong>{' '}
+                    <s class="tabular-nums">{formatINR(offerBadge.originalPaise)}</s> on the matching print.
+                    The saving is applied automatically at checkout.
+                  </span>
+                )}
+              </p>
+            )}
+          </>
         )}
 
         {a.variants.length > 0 && (

@@ -2,6 +2,7 @@
  * Sample catalogue used when Supabase isn't configured (local preview, CI, Lighthouse).
  * Mirrors supabase/seed.sql. PLACEHOLDER content — replaced by the artist's real works.
  */
+import type { Offer } from '@/lib/offers';
 import type { Artwork, SiteSettings } from '@/lib/types';
 
 const ph = (slug: string, title: string) => [
@@ -208,3 +209,26 @@ export const fixtureSettings: SiteSettings = {
   homepage: { featured_slugs: ['lotus-of-stillness', 'sun-within', 'midnight-bloom', 'the-quiet-centre'] },
   announcement: { enabled: false, text: '', link: null, starts_at: null, ends_at: null },
 };
+
+/** Sample automatic offer so badges are visible in local development. Replace by creating a real offer in the admin. */
+export const fixtureOffers: Offer[] = [
+  {
+    id: 'fixture-festive',
+    name: 'Festive prints',
+    code: null,
+    kind: 'percent',
+    value: 10,
+    buyN: null,
+    maxDiscountPaise: null,
+    minOrderPaise: 0,
+    scope: 'prints',
+    scopeIds: [],
+    includeOriginals: false,
+    firstOrderOnly: false,
+    membersOnly: false,
+    customerId: null,
+    startsAt: null,
+    endsAt: null,
+    active: true,
+  },
+];

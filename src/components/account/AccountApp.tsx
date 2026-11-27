@@ -5,6 +5,7 @@ import { addItem, loadCart, saveCart } from '@/lib/cart';
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import { getBrowserClient } from '@/lib/supabase-browser';
+import { AddressBook, ProfileTab } from './AccountExtras';
 
 interface Props {
   supabaseUrl: string;
@@ -173,6 +174,7 @@ function SignIn({ db, googleEnabled }: { db: SupabaseClient; googleEnabled: bool
 function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'orders' | 'addresses' | 'profile'>('orders');
 
   useEffect(() => {
     let live = true;
@@ -246,86 +248,118 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
           Sign out
         </button>
       </div>
-      <h2 class="mt-8 text-2xl">Your orders</h2>
-      {error && (
-        <p role="alert" class="mt-4 text-[#a33a2a]">
-          {error}
-        </p>
+      <div role="tablist" aria-label="Account sections" class="mt-6 flex gap-2 border-b border-hairline">
+        {(['orders', 'addresses', 'profile'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            class={`min-h-11 px-4 text-sm ${tab === t ? 'border-b-2 border-ink font-medium' : 'text-muted'}`}
+          >
+            {t === 'orders' ? 'Orders' : t === 'addresses' ? 'Addresses' : 'Profile and privacy'}
+          </button>
+        ))}
+      </div>
+      {tab === 'addresses' && (
+        <div class="mt-8">
+          <AddressBook db={db} />
+        </div>
       )}
-      {orders === null && !error && <p class="mt-4 text-muted">Loading your orders…</p>}
-      {orders?.length === 0 && (
-        <p class="mt-4 text-muted">
-          No orders yet.{' '}
-          <a class="underline underline-offset-4" href="/collection">
-            Browse the collection
-          </a>
-          .
-        </p>
+      {tab === 'profile' && (
+        <div class="mt-8">
+          <ProfileTab db={db} />
+        </div>
       )}
-      <ul class="mt-4 grid gap-4">
-        {orders?.map((o) => {
-          const t = encodeURIComponent(o.access_token);
-          return (
-            <li key={o.id} class="rounded-image border border-hairline bg-surface p-5">
-              <div class="flex flex-wrap justify-between gap-2">
-                <p class="font-medium">{o.number}</p>
-                <p class="text-muted">
-                  {STATUS_LABEL[o.status]} ·{' '}
-                  {new Date(o.created_at).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </p>
-              </div>
-              <ul class="mt-3 text-sm">
-                {o.order_items.map((i, n) => (
-                  <li key={n} class="flex justify-between gap-3 py-1">
-                    <span>
-                      {i.title_snapshot}
-                      {i.qty > 1 ? ` × ${i.qty}` : ''}
-                      {i.coa_serial && <span class="text-muted"> · Certificate {i.coa_serial}</span>}
-                    </span>
-                    <span class="tabular-nums">{formatINR(i.price_paise * i.qty)}</span>
-                  </li>
-                ))}
-              </ul>
-              {o.tracking_no && (
-                <p class="mt-2 text-sm">
-                  Courier: {o.courier ?? '—'} · Tracking {o.tracking_no}
-                </p>
-              )}
-              <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                <span class="text-base tabular-nums">{formatINR(o.total_paise)}</span>
-                <a class="underline underline-offset-4" href={`/order/${o.id}?t=${t}`}>
-                  View
-                </a>
-                {hasInvoice(o.status) && (
-                  <a class="underline underline-offset-4" href={`/api/order/${o.id}/invoice.pdf?t=${t}`}>
-                    Invoice
-                  </a>
-                )}
-                {o.order_items
-                  .filter((i) => i.coa_serial)
-                  .map((i) => (
-                    <a
-                      key={i.coa_serial}
-                      class="underline underline-offset-4"
-                      href={`/api/order/${o.id}/certificate.pdf?t=${t}&s=${encodeURIComponent(i.coa_serial ?? '')}`}
-                    >
-                      Certificate
+      {tab === 'orders' && (
+        <>
+          <h2 class="mt-8 text-2xl">Your orders</h2>
+          {error && (
+            <p role="alert" class="mt-4 text-[#a33a2a]">
+              {error}
+            </p>
+          )}
+          {orders === null && !error && <p class="mt-4 text-muted">Loading your orders…</p>}
+          {orders?.length === 0 && (
+            <p class="mt-4 text-muted">
+              No orders yet.{' '}
+              <a class="underline underline-offset-4" href="/collection">
+                Browse the collection
+              </a>
+              .
+            </p>
+          )}
+          <ul class="mt-4 grid gap-4">
+            {orders?.map((o) => {
+              const t = encodeURIComponent(o.access_token);
+              return (
+                <li key={o.id} class="rounded-image border border-hairline bg-surface p-5">
+                  <div class="flex flex-wrap justify-between gap-2">
+                    <p class="font-medium">{o.number}</p>
+                    <p class="text-muted">
+                      {STATUS_LABEL[o.status]} ·{' '}
+                      {new Date(o.created_at).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </p>
+                  </div>
+                  <ul class="mt-3 text-sm">
+                    {o.order_items.map((i, n) => (
+                      <li key={n} class="flex justify-between gap-3 py-1">
+                        <span>
+                          {i.title_snapshot}
+                          {i.qty > 1 ? ` × ${i.qty}` : ''}
+                          {i.coa_serial && <span class="text-muted"> · Certificate {i.coa_serial}</span>}
+                        </span>
+                        <span class="tabular-nums">{formatINR(i.price_paise * i.qty)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {o.tracking_no && (
+                    <p class="mt-2 text-sm">
+                      Courier: {o.courier ?? '—'} · Tracking {o.tracking_no}
+                    </p>
+                  )}
+                  <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                    <span class="text-base tabular-nums">{formatINR(o.total_paise)}</span>
+                    <a class="underline underline-offset-4" href={`/order/${o.id}?t=${t}`}>
+                      View
                     </a>
-                  ))}
-                {o.order_items.some((i) => i.variant_id && !/— Original$/.test(i.title_snapshot)) && (
-                  <button type="button" class="underline underline-offset-4" onClick={() => void buyAgain(o)}>
-                    Buy again
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                    {hasInvoice(o.status) && (
+                      <a class="underline underline-offset-4" href={`/api/order/${o.id}/invoice.pdf?t=${t}`}>
+                        Invoice
+                      </a>
+                    )}
+                    {o.order_items
+                      .filter((i) => i.coa_serial)
+                      .map((i) => (
+                        <a
+                          key={i.coa_serial}
+                          class="underline underline-offset-4"
+                          href={`/api/order/${o.id}/certificate.pdf?t=${t}&s=${encodeURIComponent(i.coa_serial ?? '')}`}
+                        >
+                          Certificate
+                        </a>
+                      ))}
+                    {o.order_items.some((i) => i.variant_id && !/— Original$/.test(i.title_snapshot)) && (
+                      <button
+                        type="button"
+                        class="underline underline-offset-4"
+                        onClick={() => void buyAgain(o)}
+                      >
+                        Buy again
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,56 @@
+# SRS §6.1 CI/CD: a pull request that breaks a check or a budget cannot merge.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Lint
+        run: npm run lint
+      - name: Formatting
+        run: npm run format:check
+      - name: Unit tests with coverage
+        run: npm run coverage
+      - name: Dependency audit (NFR-SC-08)
+        run: npm audit --audit-level=high --omit=dev
+      - name: Build
+        run: npm run build
+      - name: Bundle budgets (NFR-PF-04..06)
+        run: npm run budgets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/client
+          retention-days: 3
+
+  lighthouse:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lighthouse CI (NFR-PF-09)
+        run: npx --yes @lhci/cli@0.15.x autorun

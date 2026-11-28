@@ -1,9 +1,9 @@
 /** Site-wide constants. Brand name, artist name and domain are open items (SRS §10.3). */
 export const SITE = {
-  name: 'Mandala Art', // TODO: artist's brand name
+  name: 'Mandala with Dee',
   artistName: 'The Artist', // TODO: artist's name
   /** registered business name and postal address, shown in policies and email footers (open item §10.3) */
-  legalName: 'Mandala Art', // TODO: legal / trading name
+  legalName: 'Mandala with Dee',
   postalAddress: 'Address to be added', // TODO: postal address for policies and invoices
   tagline: 'Hand-drawn mandalas, one line at a time',
   description:

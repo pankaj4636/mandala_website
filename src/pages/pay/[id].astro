@@ -1,7 +1,7 @@
 ---
 /** /pay/[id]?t=token: opens Razorpay for a pending order. "Paid" is decided by the webhook, never here. */
 import { createClient } from '@supabase/supabase-js';
-import { PUBLIC_RAZORPAY_KEY_ID, PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { PUBLIC_RAZORPAY_KEY_ID, PUBLIC_SITE_NAME, PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { SUPABASE_SERVICE_ROLE_KEY } from 'astro:env/server';
 import SiteLayout from '@/layouts/SiteLayout.astro';
 import { getSettings } from '@/lib/catalogue';
@@ -26,7 +26,7 @@ const config = {
   key: PUBLIC_RAZORPAY_KEY_ID,
   orderId: order.razorpayOrderId,
   amount: order.totalPaise,
-  name: 'Mandala Art',
+  name: PUBLIC_SITE_NAME,
   description: `Order ${order.number}`,
   prefill: { name: order.buyerName, email: order.email },
   doneUrl: `/order/${order.id}?t=${encodeURIComponent(token ?? '')}`,

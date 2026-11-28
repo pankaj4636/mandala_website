@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin-artworks';
 import { paiseToRupees } from '@/lib/admin-commissions';
 import { imageUrl } from '@/lib/cloudinary';
+import { EmptyState, StatusBadge } from './ui';
 import { checkImage, uploadImageFull } from '@/lib/upload-client';
 import type { TabProps } from './types';
 
@@ -241,16 +242,21 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
           </button>
         </div>
         {msg && <p class="mt-2 text-sm">{msg}</p>}
+        {list && list.length === 0 && (
+          <div class="mt-4">
+            <EmptyState title="No artworks yet" hint="Choose New artwork to add the first one." />
+          </div>
+        )}
         <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {(list ?? []).map((a) => {
             const main = a.artwork_images.find((i) => i.kind === 'main') ?? a.artwork_images[0];
             return (
               <li key={a.id}>
                 <button
-                  class="flex min-h-16 w-full items-center gap-3 rounded-image border border-hairline p-2 text-left"
+                  class="flex min-h-16 w-full items-center gap-3 rounded-image border border-hairline bg-surface p-2 text-left transition-shadow hover:shadow-sm"
                   onClick={() => void edit(a.id)}
                 >
-                  {main && cloudName ? (
+                  {main && (cloudName || main.cloudinary_public_id.startsWith('/')) ? (
                     <img
                       src={imageUrl(cloudName, main.cloudinary_public_id, {
                         width: 120,
@@ -260,15 +266,15 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                       alt=""
                       width={60}
                       height={60}
-                      class="size-14 rounded object-cover"
+                      class="size-16 rounded object-cover"
                     />
                   ) : (
-                    <span class="size-14 rounded bg-surface" />
+                    <span class="size-16 rounded bg-ivory" />
                   )}
                   <span>
                     <strong>{a.title}</strong>
                     <br />
-                    <span class="text-sm text-muted">{a.status}</span>
+                    <StatusBadge status={a.status} />
                   </span>
                 </button>
               </li>
@@ -591,7 +597,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
             key={im.id ?? im.publicId}
             class="grid items-end gap-2 rounded-image border border-hairline p-2 sm:grid-cols-[64px_2fr_1fr_auto]"
           >
-            {cloudName && (
+            {(cloudName || im.publicId.startsWith('/')) && (
               <img
                 src={imageUrl(cloudName, im.publicId, { width: 128, height: 128, crop: 'fill' })}
                 alt=""

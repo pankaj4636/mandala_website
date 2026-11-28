@@ -4,6 +4,7 @@ import { summarise, type Dashboard } from '@/lib/admin-dashboard';
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import type { TabProps } from './types';
+import { StatusBadge } from './ui';
 
 export default function DashboardTab({ db }: TabProps) {
   const [d, setD] = useState<Dashboard | null>(null);
@@ -68,24 +69,24 @@ export default function DashboardTab({ db }: TabProps) {
   if (!d) return <p>Loading…</p>;
   const tile = 'rounded-image border border-hairline bg-surface p-4';
   return (
-    <div class="grid max-w-4xl gap-4">
+    <div class="grid max-w-4xl gap-5">
       <h1 class="text-2xl">This month</h1>
       <div class="grid gap-3 sm:grid-cols-4">
         <div class={tile}>
           <p class="text-sm text-muted">Revenue</p>
-          <p class="text-2xl">{formatINR(d.revenuePaise)}</p>
+          <p class="mt-1 text-3xl">{formatINR(d.revenuePaise)}</p>
         </div>
         <div class={tile}>
           <p class="text-sm text-muted">Paid orders</p>
-          <p class="text-2xl">{d.orderCount}</p>
+          <p class="mt-1 text-3xl">{d.orderCount}</p>
         </div>
         <div class={tile}>
           <p class="text-sm text-muted">New commission requests</p>
-          <p class="text-2xl">{newRequests}</p>
+          <p class="mt-1 text-3xl">{newRequests}</p>
         </div>
         <div class={tile}>
           <p class="text-sm text-muted">Reviews to approve</p>
-          <p class="text-2xl">{pendingReviews}</p>
+          <p class="mt-1 text-3xl">{pendingReviews}</p>
         </div>
       </div>
       {issues.length > 0 && (
@@ -110,8 +111,9 @@ export default function DashboardTab({ db }: TabProps) {
         <h2 class="text-xl">Orders by status (last two months)</h2>
         <ul class="mt-2 flex flex-wrap gap-3 text-sm">
           {Object.entries(d.byStatus).map(([s, n]) => (
-            <li key={s} class={tile}>
-              {STATUS_LABEL[s as OrderStatus] ?? s}: <strong>{n}</strong>
+            <li key={s} class={`${tile} flex items-center gap-3 py-3`}>
+              <StatusBadge status={s} label={STATUS_LABEL[s as OrderStatus] ?? s} />
+              <strong class="text-lg">{n}</strong>
             </li>
           ))}
         </ul>
@@ -121,10 +123,13 @@ export default function DashboardTab({ db }: TabProps) {
         {d.top.length === 0 ? (
           <p class="mt-2 text-muted">No sales yet this month.</p>
         ) : (
-          <ol class="mt-2 list-decimal pl-5">
-            {d.top.map((t) => (
-              <li key={t.title}>
-                {t.title}: {t.units} sold, {formatINR(t.revenuePaise)}
+          <ol class="mt-2 divide-y divide-hairline rounded-image border border-hairline bg-surface">
+            {d.top.map((t, i) => (
+              <li key={t.title} class="flex items-center gap-3 px-4 py-3">
+                <span class="w-5 text-sm text-muted">{i + 1}</span>
+                <span class="flex-1">{t.title}</span>
+                <span class="text-sm text-muted">{t.units} sold</span>
+                <span class="w-24 text-right font-medium">{formatINR(t.revenuePaise)}</span>
               </li>
             ))}
           </ol>

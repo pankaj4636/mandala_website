@@ -4,6 +4,7 @@ import { nextStatuses, ordersCsv, ORDER_STATUSES, type CsvOrder } from '@/lib/ad
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import type { TabProps } from './types';
+import { EmptyState, StatusBadge } from './ui';
 
 interface Row {
   id: string;
@@ -140,7 +141,7 @@ export default function OrdersTab({ db }: TabProps) {
           {shown.map((r) => (
             <li key={r.id}>
               <button
-                class={`flex min-h-12 w-full items-center justify-between gap-3 px-2 py-2 text-left ${open === r.id ? 'bg-surface' : ''}`}
+                class={`flex min-h-12 w-full items-center justify-between gap-3 px-3 py-3 text-left transition-colors hover:bg-surface ${open === r.id ? 'bg-surface shadow-[inset_3px_0_0_var(--color-gold)]' : ''}`}
                 onClick={() => {
                   setOpen(r.id);
                   setDocs(null);
@@ -149,17 +150,26 @@ export default function OrdersTab({ db }: TabProps) {
                 <span>
                   <strong>{r.number}</strong> · {r.buyer_name}
                   <br />
-                  <span class="text-sm text-muted">
-                    {new Date(r.created_at).toLocaleDateString('en-IN')} · {STATUS_LABEL[r.status]}
+                  <span class="mt-1 flex items-center gap-2 text-sm text-muted">
+                    {new Date(r.created_at).toLocaleDateString('en-IN')}
+                    <StatusBadge status={r.status} label={STATUS_LABEL[r.status]} />
                   </span>
                 </span>
-                <span>{formatINR(r.total_paise)}</span>
+                <span class="font-medium">{formatINR(r.total_paise)}</span>
               </button>
             </li>
           ))}
           {shown.length === 0 && <li class="py-6 text-muted">No orders.</li>}
         </ul>
       </section>
+      {!current && (
+        <div class="hidden lg:block">
+          <EmptyState
+            title="Select an order"
+            hint="Its items, address, shipping and documents appear here."
+          />
+        </div>
+      )}
       {current && (
         <section class="rounded-image border border-hairline bg-surface p-4" aria-live="polite">
           <h2 class="text-xl">

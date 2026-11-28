@@ -7,6 +7,7 @@
 @theme {
   /* colour */
   --color-ivory: #faf7f2; /* page background */
+  --color-canvas: #faf7f2; /* alias for page background / light text on ink */
   --color-surface: #ffffff; /* cards, modals */
   --color-ink: #1c1a17; /* headings, body text */
   --color-muted: #6b655c; /* captions, metadata */

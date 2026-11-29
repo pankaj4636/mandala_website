@@ -2,11 +2,11 @@
 import type { ComponentChildren } from 'preact';
 
 const TONE = {
-  good: 'bg-emerald-50 text-emerald-900 ring-emerald-200',
-  info: 'bg-sky-50 text-sky-900 ring-sky-200',
-  warn: 'bg-amber-50 text-amber-900 ring-amber-200',
-  bad: 'bg-red-50 text-red-900 ring-red-200',
-  quiet: 'bg-ivory text-muted ring-hairline',
+  good: 'adm-tone-good',
+  info: 'adm-tone-info',
+  warn: 'adm-tone-warn',
+  bad: 'adm-tone-bad',
+  quiet: 'adm-tone-quiet',
 } as const;
 export type Tone = keyof typeof TONE;
 
@@ -25,13 +25,7 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 export function Badge({ tone = 'quiet', children }: { tone?: Tone; children: ComponentChildren }) {
-  return (
-    <span
-      class={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONE[tone]}`}
-    >
-      {children}
-    </span>
-  );
+  return <span class={`adm-badge ${TONE[tone]}`}>{children}</span>;
 }
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
@@ -41,9 +35,62 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 /** Friendly placeholder for a list or panel with nothing in it. */
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div class="rounded-image border border-dashed border-hairline bg-surface px-6 py-10 text-center">
-      <p class="font-heading text-xl">{title}</p>
-      {hint && <p class="mt-1 text-sm text-muted">{hint}</p>}
+    <div class="adm-empty">
+      <p class="adm-empty-title">{title}</p>
+      {hint && (
+        <p class="adm-muted adm-small" style={{ margin: '0.35rem 0 0' }}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Page title block: small gold eyebrow, serif title, optional one-line description, actions on the right. */
+export function PageHeader({
+  title,
+  eyebrow,
+  sub,
+  children,
+}: {
+  title: string;
+  eyebrow?: string;
+  sub?: ComponentChildren;
+  children?: ComponentChildren;
+}) {
+  return (
+    <header class="adm-head">
+      <div>
+        {eyebrow && <p class="adm-eyebrow">{eyebrow}</p>}
+        <h1 class="adm-title">{title}</h1>
+        {sub && <p class="adm-sub">{sub}</p>}
+      </div>
+      {children && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+          {children}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/** A short status or error message. Use `bad` for failures so they read as errors, not as news. */
+export function Note({ children, bad = false }: { children: ComponentChildren; bad?: boolean }) {
+  return (
+    <p class={`adm-note${bad ? 'adm-note-bad' : ''}`} role={bad ? 'alert' : 'status'}>
+      {children}
+    </p>
+  );
+}
+
+/** Skeleton placeholder shown while a tab fetches its data. */
+export function Loading({ rows = 3 }: { rows?: number }) {
+  return (
+    <div role="status" aria-label="Loading" style={{ display: 'grid', gap: '0.75rem' }}>
+      <div class="adm-skel" style={{ height: '2.5rem', width: '14rem' }} />
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} class="adm-skel" style={{ height: '4.25rem' }} />
+      ))}
     </div>
   );
 }

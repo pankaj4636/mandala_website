@@ -1,6 +1,7 @@
 ---
 /** Bare layout for /admin: no storefront chrome, never indexed, never framed (NFR-SC-01, FR-SE-03). */
 import '@/styles/global.css';
+import '@/styles/admin.css';
 
 interface Props {
   title: string;
@@ -16,9 +17,10 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#1c1a17" />
     <title>{title}</title>
   </head>
-  <body class="bg-canvas text-ink">
+  <body class="adm">
     <slot />
   </body>
 </html>

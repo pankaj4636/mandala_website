@@ -11,6 +11,7 @@ import {
 import { formatINR } from '@/lib/money';
 import { waLink } from '@/lib/whatsapp';
 import type { TabProps } from './types';
+import { Loading, Note, PageHeader } from './ui';
 
 const LABEL = {
   subscribed: 'Subscribed',
@@ -43,11 +44,13 @@ export default function CustomersTab({ db }: TabProps) {
     })();
   }, []);
 
-  if (!all) return <p>{msg ?? 'Loading…'}</p>;
+  if (!all) return msg ? <Note bad>{msg}</Note> : <Loading />;
   const shown = filterCustomers(all, q);
 
   function download() {
-    const url = URL.createObjectURL(new Blob([customersCsv(shown)], { type: 'text/csv' }));
+    const url = URL.createObjectURL(
+      new Blob(['\uFEFF', customersCsv(shown)], { type: 'text/csv;charset=utf-8' }),
+    );
     const a = document.createElement('a');
     a.href = url;
     a.download = 'customers.csv';
@@ -55,63 +58,88 @@ export default function CustomersTab({ db }: TabProps) {
     URL.revokeObjectURL(url);
   }
 
+  const EMAIL_TONE = {
+    subscribed: 'adm-tone-good',
+    unsubscribed: 'adm-tone-quiet',
+    bounced: 'adm-tone-bad',
+    not_subscribed: '',
+  } as const;
   return (
-    <div class="grid max-w-5xl gap-4">
-      <h1 class="text-2xl">Customers</h1>
-      <div class="flex flex-wrap items-end gap-3">
-        <label class="text-sm">
-          Search
-          <input
-            class="bg-canvas block rounded-image border border-hairline px-3 py-2 text-base"
-            value={q}
-            placeholder="Name, email or phone"
-            onInput={(e) => setQ(e.currentTarget.value)}
-          />
-        </label>
-        <button class="btn btn-secondary" onClick={download}>
+    <div class="grid max-w-5xl gap-6">
+      <PageHeader title="Customers" eyebrow="People" sub={`${shown.length} shown`}>
+        <button class="adm-btn adm-btn-secondary" onClick={download} disabled={shown.length === 0}>
           Download CSV
         </button>
-        <span class="text-sm text-muted">{shown.length} shown</span>
-      </div>
-      {msg && <p class="text-sm">{msg}</p>}
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
+      </PageHeader>
+      <label class="adm-field adm-enter-2" style={{ maxWidth: '24rem' }}>
+        Search
+        <input
+          class="adm-input"
+          type="search"
+          value={q}
+          placeholder="Name, email or phone"
+          onInput={(e) => setQ(e.currentTarget.value)}
+        />
+      </label>
+      {msg && <Note bad>{msg}</Note>}
+      <div class="adm-table-wrap adm-enter-3">
+        <table class="adm-table">
           <thead>
-            <tr class="border-b border-hairline">
-              <th class="py-2 pr-3">Customer</th>
-              <th class="pr-3">Orders</th>
-              <th class="pr-3">Spent</th>
-              <th class="pr-3">Last order</th>
-              <th class="pr-3">Email list</th>
-              <th />
+            <tr>
+              <th>Customer</th>
+              <th>Orders</th>
+              <th>Spent</th>
+              <th>Last order</th>
+              <th>Email list</th>
+              <th>
+                <span class="sr-only">Contact</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {shown.slice(0, 300).map((c) => (
-              <tr key={c.id} class="border-b border-hairline align-top">
-                <td class="py-2 pr-3">
+              <tr key={c.id}>
+                <td>
                   <strong>{c.name || c.email}</strong>
-                  <br />
-                  <span class="text-muted">{c.name ? c.email : ''}</span>
+                  {c.name && <span class="adm-muted block">{c.email}</span>}
                 </td>
-                <td class="pr-3">{c.orders}</td>
-                <td class="pr-3">{c.spentPaise ? formatINR(c.spentPaise) : '—'}</td>
-                <td class="pr-3">
+                <td class="adm-num">{c.orders}</td>
+                <td class="adm-num">{c.spentPaise ? formatINR(c.spentPaise) : '—'}</td>
+                <td class="adm-num">
                   {c.lastOrderAt ? new Date(c.lastOrderAt).toLocaleDateString('en-IN') : '—'}
                 </td>
-                <td class="pr-3">{LABEL[c.emailStatus]}</td>
+                <td>
+                  {c.emailStatus === 'not_subscribed' ? (
+                    <span class="adm-muted">—</span>
+                  ) : (
+                    <span class={`adm-badge ${EMAIL_TONE[c.emailStatus]}`}>{LABEL[c.emailStatus]}</span>
+                  )}
+                </td>
                 <td>
                   {c.phone && (
-                    <a class="underline" href={waLink(c.phone, '')} target="_blank" rel="noreferrer">
+                    <a class="adm-link" href={waLink(c.phone, '')} target="_blank" rel="noreferrer">
                       WhatsApp
                     </a>
                   )}
                 </td>
               </tr>
             ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={6} class="adm-muted" style={{ textAlign: 'center', padding: '2rem' }}>
+                  No customers match.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+      {shown.length > 300 && (
+        <p class="adm-muted adm-small">
+          Showing the first 300 of {shown.length}. Search to narrow the list, or download the CSV for
+          everyone.
+        </p>
+      )}
     </div>
   );
 }

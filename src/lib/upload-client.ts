@@ -44,7 +44,14 @@ export async function uploadImageFull(
     method: 'POST',
     body: form,
   });
-  if (!res.ok) throw new Error('The image could not be uploaded.');
+  if (!res.ok) {
+    // Cloudinary explains why (e.g. "Invalid Signature", "Unknown API key", "Invalid cloud_name"); show it so the cause is visible
+    const detail = await res
+      .json()
+      .then((j: { error?: { message?: string } }) => j?.error?.message)
+      .catch(() => undefined);
+    throw new Error(detail ? `The image could not be uploaded: ${detail}` : 'The image could not be uploaded.');
+  }
   const r = (await res.json()) as { secure_url: string; public_id: string; width: number; height: number };
   return { url: r.secure_url, publicId: r.public_id, width: r.width, height: r.height };
 }

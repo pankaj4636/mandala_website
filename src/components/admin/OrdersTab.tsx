@@ -4,7 +4,7 @@ import { nextStatuses, ordersCsv, ORDER_STATUSES, type CsvOrder } from '@/lib/ad
 import { formatINR } from '@/lib/money';
 import type { OrderStatus } from '@/lib/order-state';
 import type { TabProps } from './types';
-import { EmptyState, StatusBadge } from './ui';
+import { EmptyState, Loading, Note, PageHeader, StatusBadge } from './ui';
 
 interface Row {
   id: string;
@@ -26,7 +26,7 @@ interface Row {
 
 const SELECT =
   'id,number,status,buyer_name,email,phone,total_paise,shipping_paise,discount_paise,shipping_address,courier,tracking_no,gift_note,created_at,order_items(title_snapshot,qty,price_paise,coa_serial)';
-const FIELD = 'rounded-image border border-hairline bg-canvas px-3 py-2 text-base';
+const FIELD = 'adm-input';
 
 export default function OrdersTab({ db }: TabProps) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -71,10 +71,13 @@ export default function OrdersTab({ db }: TabProps) {
           : 'Marked shipped. The email could not be sent, so tell the customer yourself.'
         : 'Status updated.',
     );
+    setCourier('');
+    setTracking('');
     await load();
   }
 
   async function documents(order: Row) {
+    setMsg(null);
     const session = (await db.auth.getSession()).data.session;
     const res = await fetch('/api/admin/order-links', {
       method: 'POST',
@@ -101,7 +104,7 @@ export default function OrdersTab({ db }: TabProps) {
       courier: r.courier,
       trackingNo: r.tracking_no,
     }));
-    const url = URL.createObjectURL(new Blob([ordersCsv(csv)], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob(['\uFEFF', ordersCsv(csv)], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -109,150 +112,193 @@ export default function OrdersTab({ db }: TabProps) {
     URL.revokeObjectURL(url);
   }
 
-  if (!rows) return <p>{msg ?? 'Loading…'}</p>;
+  if (!rows) return msg ? <Note bad>{msg}</Note> : <Loading />;
+  const select = (r: Row) => {
+    setOpen(r.id);
+    setDocs(null);
+    setMsg(null);
+    // shipping details belong to one order: never carry them over to the next one
+    setCourier('');
+    setTracking('');
+  };
   return (
-    <div class="grid gap-4 lg:grid-cols-[1fr_1fr]">
-      <section>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl">Orders</h1>
-          <select
-            class={FIELD}
-            value={filter}
-            onChange={(e) => setFilter((e.currentTarget as HTMLSelectElement).value as OrderStatus | 'all')}
-            aria-label="Filter by status"
-          >
-            <option value="all">All</option>
-            {ORDER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-          <button class="btn btn-ghost ml-auto" onClick={download} disabled={shown.length === 0}>
-            Download CSV
-          </button>
-        </div>
-        {msg && (
-          <p class="mt-2 text-sm" role="status">
-            {msg}
-          </p>
-        )}
-        <ul class="mt-3 divide-y divide-hairline border-y border-hairline">
+    <div class="grid gap-6">
+      <PageHeader
+        title="Orders"
+        eyebrow="Sales"
+        sub={`${shown.length} ${shown.length === 1 ? 'order' : 'orders'}${filter === 'all' ? '' : ` · ${STATUS_LABEL[filter]}`}`}
+      >
+        <select
+          class={`${FIELD} adm-input-auto`}
+          value={filter}
+          onChange={(e) => setFilter((e.currentTarget as HTMLSelectElement).value as OrderStatus | 'all')}
+          aria-label="Filter by status"
+        >
+          <option value="all">All statuses</option>
+          {ORDER_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+        <button class="adm-btn adm-btn-secondary" onClick={download} disabled={shown.length === 0}>
+          Download CSV
+        </button>
+      </PageHeader>
+      {msg && <Note>{msg}</Note>}
+      <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ul class="adm-list adm-enter-2">
           {shown.map((r) => (
             <li key={r.id}>
-              <button
-                class={`flex min-h-12 w-full items-center justify-between gap-3 px-3 py-3 text-left transition-colors hover:bg-surface ${open === r.id ? 'bg-surface shadow-[inset_3px_0_0_var(--color-gold)]' : ''}`}
-                onClick={() => {
-                  setOpen(r.id);
-                  setDocs(null);
-                }}
-              >
-                <span>
-                  <strong>{r.number}</strong> · {r.buyer_name}
-                  <br />
-                  <span class="mt-1 flex items-center gap-2 text-sm text-muted">
+              <button class="adm-row" aria-pressed={open === r.id} onClick={() => select(r)}>
+                <span class="min-w-0">
+                  <span class="adm-row-title">
+                    {r.number}{' '}
+                    <span class="adm-muted" style={{ fontWeight: 400 }}>
+                      · {r.buyer_name}
+                    </span>
+                  </span>
+                  <span class="adm-row-meta">
                     {new Date(r.created_at).toLocaleDateString('en-IN')}
                     <StatusBadge status={r.status} label={STATUS_LABEL[r.status]} />
                   </span>
                 </span>
-                <span class="font-medium">{formatINR(r.total_paise)}</span>
+                <span class="adm-amount">{formatINR(r.total_paise)}</span>
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li class="py-6 text-muted">No orders.</li>}
+          {shown.length === 0 && <li class="adm-muted px-5 py-8 text-center">No orders.</li>}
         </ul>
-      </section>
-      {!current && (
-        <div class="hidden lg:block">
-          <EmptyState
-            title="Select an order"
-            hint="Its items, address, shipping and documents appear here."
-          />
-        </div>
-      )}
-      {current && (
-        <section class="rounded-image border border-hairline bg-surface p-4" aria-live="polite">
-          <h2 class="text-xl">
-            {current.number}: {STATUS_LABEL[current.status]}
-          </h2>
-          <p class="mt-2">
-            {current.buyer_name}
-            <br />
-            {current.email} · {current.phone}
-          </p>
-          <p class="mt-2 text-sm">
-            {[
-              current.shipping_address.line1,
-              current.shipping_address.line2,
-              current.shipping_address.city,
-              current.shipping_address.state,
-              current.shipping_address.pincode,
-            ]
-              .filter(Boolean)
-              .join(', ')}
-          </p>
-          {current.gift_note && <p class="mt-2 text-sm italic">Gift note: {current.gift_note}</p>}
-          <ul class="mt-3 text-sm">
-            {current.order_items.map((i, n) => (
-              <li key={n}>
-                {i.qty} × {i.title_snapshot} ({formatINR(i.price_paise)})
-                {i.coa_serial ? ` · COA ${i.coa_serial}` : ''}
-              </li>
-            ))}
-          </ul>
-          <p class="mt-2">Total {formatINR(current.total_paise)}</p>
-          {current.tracking_no && (
-            <p class="mt-1 text-sm">
-              {current.courier}: {current.tracking_no}
-            </p>
-          )}
-          {nextStatuses(current.status).includes('shipped') && (
-            <div class="mt-3 grid gap-2 sm:grid-cols-2">
-              <input
-                class={FIELD}
-                placeholder="Courier"
-                value={courier}
-                onInput={(e) => setCourier((e.currentTarget as HTMLInputElement).value)}
-              />
-              <input
-                class={FIELD}
-                placeholder="Tracking number"
-                value={tracking}
-                onInput={(e) => setTracking((e.currentTarget as HTMLInputElement).value)}
+        <div class="adm-sticky">
+          {!current && (
+            <div class="hidden lg:block">
+              <EmptyState
+                title="Select an order"
+                hint="Its items, address, shipping and documents appear here."
               />
             </div>
           )}
-          <div class="mt-3 flex flex-wrap gap-2">
-            {nextStatuses(current.status).map((s) => (
-              <button key={s} class="btn btn-ghost" onClick={() => void change(current, s)}>
-                Mark {STATUS_LABEL[s].toLowerCase()}
-              </button>
-            ))}
-          </div>
-          <button class="btn btn-ghost mt-3" onClick={() => void documents(current)}>
-            Invoice and certificates
-          </button>
-          {docs && (
-            <ul class="mt-2 text-sm">
-              {docs.invoice && (
-                <li>
-                  <a class="underline" href={docs.invoice} target="_blank" rel="noopener">
-                    Invoice (PDF)
-                  </a>
-                </li>
+          {current && (
+            <section key={current.id} class="adm-card adm-pad adm-enter grid gap-5" aria-live="polite">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="adm-eyebrow">Order</p>
+                  <h2 class="adm-h2">{current.number}</h2>
+                </div>
+                <StatusBadge status={current.status} label={STATUS_LABEL[current.status]} />
+              </div>
+              <div class="grid gap-1 text-sm">
+                <strong>{current.buyer_name}</strong>
+                <span class="adm-muted">
+                  {current.email} · {current.phone}
+                </span>
+                <span class="mt-1">
+                  {[
+                    current.shipping_address.line1,
+                    current.shipping_address.line2,
+                    current.shipping_address.city,
+                    current.shipping_address.state,
+                    current.shipping_address.pincode,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+                {current.gift_note && (
+                  <span class="adm-muted mt-1 italic">Gift note: {current.gift_note}</span>
+                )}
+              </div>
+              <hr class="adm-divider" />
+              <ul class="grid gap-2 text-sm">
+                {current.order_items.map((i, n) => (
+                  <li key={n} class="flex items-start justify-between gap-3">
+                    <span>
+                      {i.qty} × {i.title_snapshot}
+                      {i.coa_serial ? <span class="adm-muted"> · COA {i.coa_serial}</span> : ''}
+                    </span>
+                    <span class="adm-num">{formatINR(i.price_paise)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div
+                class="flex items-center justify-between border-t pt-3"
+                style={{ borderColor: 'var(--a-line)' }}
+              >
+                <span class="adm-muted text-sm">Total</span>
+                <span class="adm-amount" style={{ fontSize: '1.25rem' }}>
+                  {formatINR(current.total_paise)}
+                </span>
+              </div>
+              {current.tracking_no && (
+                <p class="adm-muted m-0 text-sm">
+                  {current.courier}: <strong>{current.tracking_no}</strong>
+                </p>
               )}
-              {docs.certificates.map((c) => (
-                <li key={c.url}>
-                  <a class="underline" href={c.url} target="_blank" rel="noopener">
-                    Certificate: {c.title}
-                  </a>
-                </li>
-              ))}
-              {!docs.invoice && docs.certificates.length === 0 && <li>No documents for this order yet.</li>}
-            </ul>
+              {nextStatuses(current.status).includes('shipped') && (
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <input
+                    class={FIELD}
+                    style={{ marginTop: 0 }}
+                    placeholder="Courier"
+                    aria-label="Courier"
+                    value={courier}
+                    onInput={(e) => setCourier((e.currentTarget as HTMLInputElement).value)}
+                  />
+                  <input
+                    class={FIELD}
+                    style={{ marginTop: 0 }}
+                    placeholder="Tracking number"
+                    aria-label="Tracking number"
+                    value={tracking}
+                    onInput={(e) => setTracking((e.currentTarget as HTMLInputElement).value)}
+                  />
+                </div>
+              )}
+              <div class="flex flex-wrap gap-2">
+                {nextStatuses(current.status).map((s) => (
+                  <button
+                    key={s}
+                    class={`adm-btn ${s === 'cancelled' || s === 'refunded' ? 'adm-btn-danger' : 'adm-btn-primary'}`}
+                    onClick={() => {
+                      if (
+                        (s === 'cancelled' || s === 'refunded') &&
+                        !confirm(`Mark order ${current.number} as ${STATUS_LABEL[s].toLowerCase()}?`)
+                      )
+                        return;
+                      void change(current, s);
+                    }}
+                  >
+                    Mark {STATUS_LABEL[s].toLowerCase()}
+                  </button>
+                ))}
+                <button class="adm-btn adm-btn-secondary" onClick={() => void documents(current)}>
+                  Invoice and certificates
+                </button>
+              </div>
+              {docs && (
+                <ul class="grid gap-1 text-sm">
+                  {docs.invoice && (
+                    <li>
+                      <a class="adm-link" href={docs.invoice} target="_blank" rel="noopener">
+                        Invoice (PDF)
+                      </a>
+                    </li>
+                  )}
+                  {docs.certificates.map((c) => (
+                    <li key={c.url}>
+                      <a class="adm-link" href={c.url} target="_blank" rel="noopener">
+                        Certificate: {c.title}
+                      </a>
+                    </li>
+                  ))}
+                  {!docs.invoice && docs.certificates.length === 0 && (
+                    <li class="adm-muted">No documents for this order yet.</li>
+                  )}
+                </ul>
+              )}
+            </section>
           )}
-        </section>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

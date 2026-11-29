@@ -7,6 +7,7 @@ import { isAdminUser } from '@/lib/admin-auth';
 import { SITE } from '@/lib/site';
 import { getBrowserClient } from '@/lib/supabase-browser';
 import type { TabProps } from './types';
+import { Loading as TabLoading } from './ui';
 
 const TABS = {
   dashboard: { label: 'Dashboard', View: lazy(() => import('./DashboardTab')) },
@@ -42,7 +43,7 @@ function Icon({ name }: { name: TabKey }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width="1.6"
+      stroke-width="1.7"
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden="true"
@@ -57,7 +58,7 @@ const tabFromHash = (): TabKey => {
   return h in TABS ? (h as TabKey) : 'dashboard';
 };
 
-const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 py-3 text-base';
+const FIELD = 'adm-input';
 
 interface Props {
   supabaseUrl: string;
@@ -79,11 +80,12 @@ function SignIn({ db }: { db: SupabaseClient }) {
     // shouldCreateUser is false: only people already added as admins can get a code here
     const { error } = await db.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: false },
+      options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/admin` },
     });
     setBusy(false);
     if (error) return setMsg('We could not send a code to that address.');
     setMsg(null);
+    setCode('');
     setStep('code');
   }
   async function verify(e: Event) {
@@ -99,49 +101,77 @@ function SignIn({ db }: { db: SupabaseClient }) {
     if (error) setMsg('That code is wrong or has expired.');
   }
   return (
-    <main class="grid min-h-screen place-items-center p-4">
-      <div class="w-full max-w-sm rounded-image border border-hairline bg-surface p-8 shadow-sm">
-        <p class="eyebrow">{SITE.name}</p>
-        <h1 class="mt-1 text-3xl">Admin sign-in</h1>
-        <p class="mt-2 text-sm text-muted">
+    <main class="adm-auth">
+      <div class="adm-auth-card adm-enter">
+        <div class="adm-brand" style={{ marginBottom: '1.75rem' }}>
+          <span class="adm-brand-mark" aria-hidden="true">
+            M
+          </span>
+          <span>
+            <span class="adm-brand-name" style={{ color: 'var(--a-ink)' }}>
+              {SITE.name}
+            </span>
+            <span class="adm-brand-sub">Studio admin</span>
+          </span>
+        </div>
+        <h1 class="adm-title" style={{ fontSize: '2rem' }}>
+          {step === 'email' ? 'Welcome back' : 'Check your email'}
+        </h1>
+        <p class="adm-sub">
           {step === 'email'
             ? 'We will email you a 6-digit code. Only approved admins can sign in.'
             : `Enter the code we sent to ${email.trim().toLowerCase()}.`}
         </p>
-        <form class="mt-6 grid gap-4" onSubmit={step === 'email' ? send : verify} noValidate>
+        <form
+          style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}
+          onSubmit={step === 'email' ? send : verify}
+          noValidate
+        >
           {step === 'email' ? (
-            <label class="text-sm">
+            <label class="adm-field">
               Email
               <input
                 class={FIELD}
                 type="email"
                 autocomplete="email"
+                placeholder="you@example.com"
                 value={email}
                 onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
               />
             </label>
           ) : (
-            <label class="text-sm">
+            <label class="adm-field">
               6-digit code
               <input
                 class={FIELD}
+                style={{ letterSpacing: '0.35em', fontSize: '1.25rem', textAlign: 'center' }}
                 inputMode="numeric"
                 autocomplete="one-time-code"
+                placeholder="······"
                 value={code}
                 onInput={(e) => setCode((e.target as HTMLInputElement).value)}
               />
             </label>
           )}
-          <button class="btn btn-primary" type="submit" disabled={busy}>
-            {step === 'email' ? 'Email me a code' : 'Sign in'}
+          <button class="adm-btn adm-btn-primary" type="submit" disabled={busy}>
+            {busy ? 'Please wait…' : step === 'email' ? 'Email me a code' : 'Sign in'}
           </button>
           {msg && (
-            <p class="text-sm text-red-700" role="alert">
+            <p class="adm-note adm-note-bad" role="alert" style={{ margin: 0 }}>
               {msg}
             </p>
           )}
           {step === 'code' && (
-            <button type="button" class="text-sm underline" onClick={() => setStep('email')}>
+            <button
+              type="button"
+              class="adm-link"
+              style={{ justifySelf: 'center' }}
+              onClick={() => {
+                setStep('email');
+                setMsg(null);
+                setCode('');
+              }}
+            >
               Use a different email
             </button>
           )}
@@ -153,9 +183,9 @@ function SignIn({ db }: { db: SupabaseClient }) {
 
 function Loading() {
   return (
-    <p class="grid min-h-[40vh] place-items-center text-muted" role="status">
-      Loading…
-    </p>
+    <div class="adm-auth" role="status" aria-label="Loading">
+      <div class="adm-spinner" />
+    </div>
   );
 }
 
@@ -169,63 +199,95 @@ export default function AdminApp({ supabaseUrl, anonKey, cloudName }: Props) {
   };
 
   useEffect(() => {
+    // browser back/forward or an edited address bar should move to that section too
+    const onHash = () => setTabState(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
     if (!supabaseUrl || !anonKey) return setUser(null);
+    let cancelled = false;
     let unsub: (() => void) | undefined;
     void getBrowserClient(supabaseUrl, anonKey).then(async (c) => {
+      if (cancelled) return;
       setDb(c);
-      setUser((await c.auth.getSession()).data.session?.user ?? null);
-      unsub = c.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null)).data.subscription.unsubscribe;
+      const session = (await c.auth.getSession()).data.session;
+      if (cancelled) return;
+      setUser(session?.user ?? null);
+      const { data } = c.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
+      if (cancelled) data.subscription.unsubscribe();
+      else unsub = () => data.subscription.unsubscribe();
     });
-    return () => unsub?.();
+    return () => {
+      cancelled = true; // an unmount before the client was ready must not leave a listener behind
+      unsub?.();
+    };
   }, [supabaseUrl, anonKey]);
 
   if (user === undefined) return <Loading />;
   if (!supabaseUrl || !anonKey)
-    return <p class="p-6">Supabase is not configured yet. Add the keys to .env and restart.</p>;
+    return (
+      <main class="adm-auth">
+        <p class="adm-note adm-note-bad" role="alert">
+          Supabase is not configured yet. Add the keys to .env and restart.
+        </p>
+      </main>
+    );
   if (!db) return <Loading />;
   if (!user) return <SignIn db={db} />;
   if (!isAdminUser(user))
     return (
-      <main class="mx-auto max-w-sm p-6 pt-24">
-        <h1 class="text-3xl">Not authorised</h1>
-        <p class="mt-3">This account is not an admin.</p>
-        <button class="btn btn-ghost mt-6" onClick={() => void db.auth.signOut()}>
-          Sign out
-        </button>
+      <main class="adm-auth">
+        <div class="adm-auth-card adm-enter">
+          <h1 class="adm-title" style={{ fontSize: '2rem' }}>
+            Not authorised
+          </h1>
+          <p class="adm-sub">This account is not an admin.</p>
+          <button
+            class="adm-btn adm-btn-secondary"
+            style={{ marginTop: '1.5rem' }}
+            onClick={() => void db.auth.signOut()}
+          >
+            Sign out
+          </button>
+        </div>
       </main>
     );
 
   const View = TABS[tab].View;
   const keys = Object.keys(TABS) as TabKey[];
   return (
-    <div class="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside class="border-b border-hairline bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
-        <div class="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:py-6">
-          <div>
-            <p class="eyebrow">{SITE.name}</p>
-            <strong class="font-heading text-xl">Admin</strong>
+    <div class="adm-shell lg:grid lg:grid-cols-[16rem_1fr]">
+      <aside class="adm-side lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:pt-7 lg:pb-5">
+          <div class="adm-brand">
+            <span class="adm-brand-mark" aria-hidden="true">
+              M
+            </span>
+            <span>
+              <span class="adm-brand-name">{SITE.name}</span>
+              <span class="adm-brand-sub">Studio admin</span>
+            </span>
           </div>
-          <div class="flex items-center gap-1 lg:hidden">
-            <a class="min-h-11 px-3 py-2 text-sm underline" href="/" target="_blank" rel="noopener">
+          <div class="flex items-center gap-3 lg:hidden">
+            <a class="adm-side-link" href="/" target="_blank" rel="noopener">
               View site
             </a>
-            <button class="min-h-11 px-3 text-sm underline" onClick={() => void db.auth.signOut()}>
+            <button class="adm-side-link" onClick={() => void db.auth.signOut()}>
               Sign out
             </button>
           </div>
         </div>
         <nav
-          class="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-1 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-0"
+          class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0"
           aria-label="Admin sections"
         >
           {keys.map((k) => (
             <button
               key={k}
-              class={`flex min-h-11 shrink-0 items-center gap-3 rounded-image px-3 text-left text-sm transition-colors ${
-                tab === k
-                  ? 'bg-ivory font-medium text-ink shadow-[inset_3px_0_0_var(--color-gold)]'
-                  : 'text-muted hover:bg-ivory hover:text-ink'
-              }`}
+              type="button"
+              class="adm-nav-item"
               aria-current={tab === k ? 'page' : undefined}
               onClick={() => setTab(k)}
             >
@@ -234,23 +296,34 @@ export default function AdminApp({ supabaseUrl, anonKey, cloudName }: Props) {
             </button>
           ))}
         </nav>
-        <div class="hidden border-t border-hairline p-4 lg:block">
-          <p class="truncate text-xs text-muted" title={user.email ?? ''}>
-            {user.email}
-          </p>
-          <div class="mt-2 flex gap-4 text-sm">
-            <a class="underline" href="/" target="_blank" rel="noopener">
+        <div class="hidden border-t p-4 lg:block" style={{ borderColor: 'rgb(255 255 255 / 0.1)' }}>
+          <div class="flex items-center gap-3">
+            <span class="adm-avatar" aria-hidden="true">
+              {(user.email ?? '?').charAt(0)}
+            </span>
+            <p
+              class="min-w-0 truncate text-xs"
+              style={{ color: '#cfc8ba', margin: 0 }}
+              title={user.email ?? ''}
+            >
+              {user.email}
+            </p>
+          </div>
+          <div class="mt-3 flex gap-4">
+            <a class="adm-side-link" href="/" target="_blank" rel="noopener">
               View site
             </a>
-            <button class="underline" onClick={() => void db.auth.signOut()}>
+            <button class="adm-side-link" onClick={() => void db.auth.signOut()}>
               Sign out
             </button>
           </div>
         </div>
       </aside>
-      <main class="mx-auto w-full max-w-6xl p-4 lg:p-8">
-        <Suspense fallback={<Loading />}>
-          <View db={db} cloudName={cloudName} />
+      <main class="adm-main mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-10">
+        <Suspense fallback={<TabLoading />}>
+          <div key={tab} class="adm-enter">
+            <View db={db} cloudName={cloudName} />
+          </div>
         </Suspense>
       </main>
     </div>

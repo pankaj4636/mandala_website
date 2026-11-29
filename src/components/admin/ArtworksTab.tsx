@@ -12,7 +12,7 @@ import {
 } from '@/lib/admin-artworks';
 import { paiseToRupees } from '@/lib/admin-commissions';
 import { imageUrl } from '@/lib/cloudinary';
-import { EmptyState, StatusBadge } from './ui';
+import { EmptyState, Loading, Note, PageHeader, StatusBadge } from './ui';
 import { checkImage, uploadImageFull } from '@/lib/upload-client';
 import type { TabProps } from './types';
 
@@ -28,7 +28,7 @@ interface Series {
   name: string;
 }
 
-const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 py-2 text-base';
+const FIELD = 'adm-input';
 
 export default function ArtworksTab({ db, cloudName }: TabProps) {
   const [list, setList] = useState<ListRow[] | null>(null);
@@ -214,22 +214,26 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
 
   async function cancelEmail() {
     if (!campaign) return;
-    await db
+    const { error } = await db
       .from('email_campaigns')
       .update({ status: 'cancelled' })
       .eq('id', campaign.id)
       .eq('status', 'scheduled');
+    if (error) return setMsg('Could not cancel the email. Try again.');
     setCampaign(null);
     setMsg('The new-artwork email was cancelled.');
   }
 
   if (!form)
     return (
-      <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl">Artworks</h1>
+      <div class="grid gap-6">
+        <PageHeader
+          title="Artworks"
+          eyebrow="Catalogue"
+          sub={list ? `${list.length} ${list.length === 1 ? 'artwork' : 'artworks'}` : undefined}
+        >
           <button
-            class="btn btn-primary"
+            class="adm-btn adm-btn-primary"
             onClick={() => {
               setForm({ ...EMPTY_ARTWORK });
               setEditingId(null);
@@ -240,41 +244,42 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
           >
             New artwork
           </button>
-        </div>
-        {msg && <p class="mt-2 text-sm">{msg}</p>}
+        </PageHeader>
+        {msg && <Note>{msg}</Note>}
+        {!list && <Loading />}
         {list && list.length === 0 && (
-          <div class="mt-4">
-            <EmptyState title="No artworks yet" hint="Choose New artwork to add the first one." />
-          </div>
+          <EmptyState title="No artworks yet" hint="Choose New artwork to add the first one." />
         )}
-        <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="adm-enter-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {(list ?? []).map((a) => {
             const main = a.artwork_images.find((i) => i.kind === 'main') ?? a.artwork_images[0];
             return (
               <li key={a.id}>
                 <button
-                  class="flex min-h-16 w-full items-center gap-3 rounded-image border border-hairline bg-surface p-2 text-left transition-shadow hover:shadow-sm"
+                  class="adm-card adm-card-hover flex w-full items-center gap-4 p-3 text-left"
+                  style={{ cursor: 'pointer', font: 'inherit', color: 'inherit' }}
                   onClick={() => void edit(a.id)}
                 >
                   {main && (cloudName || main.cloudinary_public_id.startsWith('/')) ? (
                     <img
                       src={imageUrl(cloudName, main.cloudinary_public_id, {
-                        width: 120,
-                        height: 120,
+                        width: 160,
+                        height: 160,
                         crop: 'fill',
                       })}
                       alt=""
-                      width={60}
-                      height={60}
-                      class="size-16 rounded object-cover"
+                      width={64}
+                      height={64}
+                      class="adm-thumb"
                     />
                   ) : (
-                    <span class="size-16 rounded bg-ivory" />
+                    <span class="adm-thumb" />
                   )}
-                  <span>
-                    <strong>{a.title}</strong>
-                    <br />
-                    <StatusBadge status={a.status} />
+                  <span class="grid min-w-0 gap-1">
+                    <strong class="truncate">{a.title}</strong>
+                    <span>
+                      <StatusBadge status={a.status} />
+                    </span>
                   </span>
                 </button>
               </li>
@@ -286,190 +291,201 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
 
   return (
     <form
-      class="grid max-w-3xl gap-4"
+      class="grid max-w-3xl gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <div class="flex items-center gap-3">
-        <button type="button" class="underline" onClick={() => setForm(null)}>
-          ← Back
-        </button>
-        <h1 class="text-2xl">{editingId ? 'Edit artwork' : 'New artwork'}</h1>
-      </div>
-      <label class="text-sm">
-        Title
-        <input
-          class={FIELD}
-          value={form.title}
-          maxLength={120}
-          onInput={(e) => {
-            const v = (e.currentTarget as HTMLInputElement).value;
-            setForm({ ...form, title: v, slug: editingId ? form.slug : slugify(v) });
+      <div class="grid gap-3">
+        <button
+          type="button"
+          class="adm-back"
+          onClick={() => {
+            setForm(null);
+            setErrors([]);
+            setMsg(null);
           }}
-        />
-      </label>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <label class="text-sm">
-          Web address
-          <input
-            class={FIELD}
-            value={form.slug}
-            onInput={(e) => set('slug', (e.currentTarget as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="text-sm">
-          Status
-          <select
-            class={FIELD}
-            value={form.status}
-            onChange={(e) =>
-              set('status', (e.currentTarget as HTMLSelectElement).value as ArtworkForm['status'])
-            }
-          >
-            {ARTWORK_STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label class="text-sm">
-          Type
-          <select
-            class={FIELD}
-            value={form.type}
-            onChange={(e) => set('type', (e.currentTarget as HTMLSelectElement).value as ArtworkForm['type'])}
-          >
-            <option value="original">Original (with prints)</option>
-            <option value="print_only">Prints only</option>
-          </select>
-        </label>
+        >
+          ← All artworks
+        </button>
+        <PageHeader title={editingId ? 'Edit artwork' : 'New artwork'} eyebrow="Catalogue" />
       </div>
-      <div class="grid gap-3 sm:grid-cols-4">
-        <label class="text-sm">
-          Year
+      <fieldset class="adm-fieldset">
+        <legend>Details</legend>
+        <label class="adm-field">
+          Title
           <input
             class={FIELD}
-            inputMode="numeric"
-            value={form.year}
-            onInput={(e) => set('year', (e.currentTarget as HTMLInputElement).value)}
+            value={form.title}
+            maxLength={120}
+            onInput={(e) => {
+              const v = (e.currentTarget as HTMLInputElement).value;
+              setForm({ ...form, title: v, slug: editingId ? form.slug : slugify(v) });
+            }}
           />
         </label>
-        <label class="text-sm">
-          Width (cm)
-          <input
+        <div class="grid gap-3 sm:grid-cols-3">
+          <label class="adm-field">
+            Web address
+            <input
+              class={FIELD}
+              value={form.slug}
+              onInput={(e) => set('slug', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Status
+            <select
+              class={FIELD}
+              value={form.status}
+              onChange={(e) =>
+                set('status', (e.currentTarget as HTMLSelectElement).value as ArtworkForm['status'])
+              }
+            >
+              {ARTWORK_STATUSES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label class="adm-field">
+            Type
+            <select
+              class={FIELD}
+              value={form.type}
+              onChange={(e) =>
+                set('type', (e.currentTarget as HTMLSelectElement).value as ArtworkForm['type'])
+              }
+            >
+              <option value="original">Original (with prints)</option>
+              <option value="print_only">Prints only</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-4">
+          <label class="adm-field">
+            Year
+            <input
+              class={FIELD}
+              inputMode="numeric"
+              value={form.year}
+              onInput={(e) => set('year', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Width (cm)
+            <input
+              class={FIELD}
+              inputMode="decimal"
+              value={form.widthCm}
+              onInput={(e) => set('widthCm', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Height (cm)
+            <input
+              class={FIELD}
+              inputMode="decimal"
+              value={form.heightCm}
+              onInput={(e) => set('heightCm', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Hours taken
+            <input
+              class={FIELD}
+              inputMode="decimal"
+              value={form.hoursTaken}
+              onInput={(e) => set('hoursTaken', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <label class="adm-field">
+            Medium
+            <input
+              class={FIELD}
+              value={form.medium}
+              placeholder="Micron pen on paper"
+              onInput={(e) => set('medium', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Paper or canvas
+            <input
+              class={FIELD}
+              value={form.surface}
+              onInput={(e) => set('surface', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <label class="adm-field">
+            Pen size
+            <input
+              class={FIELD}
+              value={form.penSize}
+              placeholder="0.05 mm"
+              onInput={(e) => set('penSize', (e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-6">
+          <label class="adm-check">
+            <input
+              type="checkbox"
+              checked={form.framed}
+              onChange={(e) => set('framed', (e.currentTarget as HTMLInputElement).checked)}
+            />
+            Framed
+          </label>
+          <label class="adm-check">
+            <input
+              type="checkbox"
+              checked={form.featured}
+              onChange={(e) => set('featured', (e.currentTarget as HTMLInputElement).checked)}
+            />
+            Featured on the homepage
+          </label>
+          <label class="adm-field">
+            Series
+            <select
+              class={`${FIELD} adm-input-auto`}
+              value={form.seriesId}
+              onChange={(e) => set('seriesId', (e.currentTarget as HTMLSelectElement).value)}
+            >
+              <option value="">None</option>
+              {series.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label class="adm-field">
+          Story of this mandala (blank line between paragraphs)
+          <textarea
             class={FIELD}
-            inputMode="decimal"
-            value={form.widthCm}
-            onInput={(e) => set('widthCm', (e.currentTarget as HTMLInputElement).value)}
+            rows={6}
+            value={form.story}
+            onInput={(e) => set('story', (e.currentTarget as HTMLTextAreaElement).value)}
           />
         </label>
-        <label class="text-sm">
-          Height (cm)
-          <input
+        <label class="adm-field">
+          Making notes
+          <textarea
             class={FIELD}
-            inputMode="decimal"
-            value={form.heightCm}
-            onInput={(e) => set('heightCm', (e.currentTarget as HTMLInputElement).value)}
+            rows={3}
+            value={form.makingNotes}
+            onInput={(e) => set('makingNotes', (e.currentTarget as HTMLTextAreaElement).value)}
           />
         </label>
-        <label class="text-sm">
-          Hours taken
-          <input
-            class={FIELD}
-            inputMode="decimal"
-            value={form.hoursTaken}
-            onInput={(e) => set('hoursTaken', (e.currentTarget as HTMLInputElement).value)}
-          />
-        </label>
-      </div>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <label class="text-sm">
-          Medium
-          <input
-            class={FIELD}
-            value={form.medium}
-            placeholder="Micron pen on paper"
-            onInput={(e) => set('medium', (e.currentTarget as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="text-sm">
-          Paper or canvas
-          <input
-            class={FIELD}
-            value={form.surface}
-            onInput={(e) => set('surface', (e.currentTarget as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="text-sm">
-          Pen size
-          <input
-            class={FIELD}
-            value={form.penSize}
-            placeholder="0.05 mm"
-            onInput={(e) => set('penSize', (e.currentTarget as HTMLInputElement).value)}
-          />
-        </label>
-      </div>
-      <div class="flex flex-wrap items-center gap-6">
-        <label class="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            class="size-5"
-            checked={form.framed}
-            onChange={(e) => set('framed', (e.currentTarget as HTMLInputElement).checked)}
-          />{' '}
-          Framed
-        </label>
-        <label class="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            class="size-5"
-            checked={form.featured}
-            onChange={(e) => set('featured', (e.currentTarget as HTMLInputElement).checked)}
-          />{' '}
-          Featured on the homepage
-        </label>
-        <label class="text-sm">
-          Series
-          <select
-            class={FIELD + ' !w-auto'}
-            value={form.seriesId}
-            onChange={(e) => set('seriesId', (e.currentTarget as HTMLSelectElement).value)}
-          >
-            <option value="">None</option>
-            {series.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label class="text-sm">
-        Story of this mandala (blank line between paragraphs)
-        <textarea
-          class={FIELD}
-          rows={6}
-          value={form.story}
-          onInput={(e) => set('story', (e.currentTarget as HTMLTextAreaElement).value)}
-        />
-      </label>
-      <label class="text-sm">
-        Making notes
-        <textarea
-          class={FIELD}
-          rows={3}
-          value={form.makingNotes}
-          onInput={(e) => set('makingNotes', (e.currentTarget as HTMLTextAreaElement).value)}
-        />
-      </label>
+      </fieldset>
 
-      <fieldset class="grid gap-2">
-        <legend class="text-lg">Options (original and prints)</legend>
+      <fieldset class="adm-fieldset">
+        <legend>Options (original and prints)</legend>
         {form.variants.map((v, i) => (
-          <div key={v.id ?? i} class="grid items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto_auto]">
-            <label class="text-sm">
+          <div key={v.id ?? i} class="adm-subcard items-end sm:grid-cols-[2fr_1fr_1fr_1fr_auto_auto]">
+            <label class="adm-field">
               Name
               <input
                 class={FIELD}
@@ -484,7 +500,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                 }
               />
             </label>
-            <label class="text-sm">
+            <label class="adm-field">
               Price (₹)
               <input
                 class={FIELD}
@@ -500,7 +516,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                 }
               />
             </label>
-            <label class="text-sm">
+            <label class="adm-field">
               Stock
               <input
                 class={FIELD}
@@ -516,7 +532,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                 }
               />
             </label>
-            <label class="text-sm">
+            <label class="adm-field">
               Ships as
               <select
                 class={FIELD}
@@ -535,10 +551,9 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                 ))}
               </select>
             </label>
-            <label class="flex min-h-11 items-center gap-2 text-sm">
+            <label class="adm-check">
               <input
                 type="checkbox"
-                class="size-5"
                 checked={v.isOriginal}
                 onChange={(e) =>
                   set(
@@ -548,12 +563,12 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                     ),
                   )
                 }
-              />{' '}
+              />
               Original
             </label>
             <button
               type="button"
-              class="min-h-11 px-2 underline"
+              class="adm-link adm-link-danger"
               onClick={() =>
                 set(
                   'variants',
@@ -567,7 +582,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
         ))}
         <button
           type="button"
-          class="btn btn-ghost justify-self-start"
+          class="adm-btn adm-btn-secondary justify-self-start"
           onClick={() =>
             set('variants', [
               ...form.variants,
@@ -579,8 +594,8 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
         </button>
       </fieldset>
 
-      <fieldset class="grid gap-2">
-        <legend class="text-lg">Images</legend>
+      <fieldset class="adm-fieldset">
+        <legend>Images</legend>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -590,23 +605,20 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
             void addImages((e.currentTarget as HTMLInputElement).files);
             (e.currentTarget as HTMLInputElement).value = '';
           }}
-          class="text-sm"
+          class="adm-file"
         />
         {form.images.map((im, i) => (
-          <div
-            key={im.id ?? im.publicId}
-            class="grid items-end gap-2 rounded-image border border-hairline p-2 sm:grid-cols-[64px_2fr_1fr_auto]"
-          >
+          <div key={im.id ?? im.publicId} class="adm-subcard items-end sm:grid-cols-[64px_2fr_1fr_auto]">
             {(cloudName || im.publicId.startsWith('/')) && (
               <img
                 src={imageUrl(cloudName, im.publicId, { width: 128, height: 128, crop: 'fill' })}
                 alt=""
                 width={64}
                 height={64}
-                class="size-16 rounded object-cover"
+                class="adm-thumb"
               />
             )}
-            <label class="text-sm">
+            <label class="adm-field">
               Describe the image (required)
               <input
                 class={FIELD}
@@ -621,7 +633,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
                 }
               />
             </label>
-            <label class="text-sm">
+            <label class="adm-field">
               Kind
               <select
                 class={FIELD}
@@ -643,7 +655,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
             <span class="flex gap-1">
               <button
                 type="button"
-                class="min-h-11 px-2"
+                class="adm-icon-btn"
                 aria-label="Move up"
                 disabled={i === 0}
                 onClick={() => set('images', moveItem(form.images, i, i - 1))}
@@ -652,7 +664,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
               </button>
               <button
                 type="button"
-                class="min-h-11 px-2"
+                class="adm-icon-btn"
                 aria-label="Move down"
                 disabled={i === form.images.length - 1}
                 onClick={() => set('images', moveItem(form.images, i, i + 1))}
@@ -661,7 +673,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
               </button>
               <button
                 type="button"
-                class="min-h-11 px-2 underline"
+                class="adm-link adm-link-danger"
                 onClick={() =>
                   set(
                     'images',
@@ -676,9 +688,9 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
         ))}
       </fieldset>
 
-      <fieldset class="grid gap-2">
-        <legend class="text-lg">Search engines</legend>
-        <label class="text-sm">
+      <fieldset class="adm-fieldset">
+        <legend>Search engines</legend>
+        <label class="adm-field">
           Title (max 70)
           <input
             class={FIELD}
@@ -687,7 +699,7 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
             onInput={(e) => set('seoTitle', (e.currentTarget as HTMLInputElement).value)}
           />
         </label>
-        <label class="text-sm">
+        <label class="adm-field">
           Description (max 170)
           <textarea
             class={FIELD}
@@ -700,29 +712,41 @@ export default function ArtworksTab({ db, cloudName }: TabProps) {
       </fieldset>
 
       {campaign && (
-        <p class="rounded-image border border-hairline bg-surface p-3 text-sm">
-          A new-artwork email to subscribers is scheduled for{' '}
-          {new Date(campaign.scheduled_for).toLocaleString('en-IN')}.{' '}
-          <button type="button" class="underline" onClick={() => void cancelEmail()}>
-            Cancel the email
-          </button>
+        <p class="adm-note m-0">
+          <span>
+            A new-artwork email to subscribers is scheduled for{' '}
+            {new Date(campaign.scheduled_for).toLocaleString('en-IN')}.{' '}
+            <button type="button" class="adm-link" onClick={() => void cancelEmail()}>
+              Cancel the email
+            </button>
+          </span>
         </p>
       )}
       {errors.length > 0 && (
-        <ul class="text-sm text-red-700" role="alert">
+        <ul class="adm-note adm-note-bad grid gap-1" role="alert">
           {errors.map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
       )}
-      {msg && (
-        <p class="text-sm" role="status">
-          {msg}
-        </p>
-      )}
-      <button class="btn btn-primary justify-self-start" type="submit" disabled={busy}>
-        {busy ? 'Working…' : 'Save'}
-      </button>
+      {msg && <Note>{msg}</Note>}
+      <div class="adm-savebar">
+        <button class="adm-btn adm-btn-primary" type="submit" disabled={busy}>
+          {busy ? 'Working…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          class="adm-btn adm-btn-secondary"
+          disabled={busy}
+          onClick={() => {
+            setForm(null);
+            setErrors([]);
+            setMsg(null);
+          }}
+        >
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }

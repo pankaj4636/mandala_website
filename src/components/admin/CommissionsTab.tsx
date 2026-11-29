@@ -8,6 +8,7 @@ import {
 } from '@/lib/admin-commissions';
 import { waLink } from '@/lib/whatsapp';
 import type { TabProps } from './types';
+import { EmptyState, Loading, Note, PageHeader, Badge, type Tone } from './ui';
 
 interface Row {
   id: string;
@@ -30,7 +31,16 @@ interface Row {
   created_at: string;
 }
 
-const FIELD = 'w-full rounded-image border border-hairline bg-canvas px-3 py-2 text-base';
+const FIELD = 'adm-input';
+const TONE: Record<CommissionStatus, Tone> = {
+  new: 'warn',
+  quoted: 'info',
+  advance_paid: 'info',
+  in_progress: 'info',
+  sketch_approved: 'info',
+  completed: 'good',
+  declined: 'bad',
+};
 
 export default function CommissionsTab({ db }: TabProps) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -71,6 +81,7 @@ export default function CommissionsTab({ db }: TabProps) {
   const select = (r: Row) => {
     setOpen(r.id);
     setMsg(null);
+    setLink(null); // a payment link belongs to one request: never show it under another
     setEdit({
       status: r.status,
       quote: paiseToRupees(r.quote_paise),
@@ -91,176 +102,194 @@ export default function CommissionsTab({ db }: TabProps) {
     await load();
   }
 
-  if (!rows) return <p>{msg ?? 'Loading…'}</p>;
+  if (!rows) return msg ? <Note bad>{msg}</Note> : <Loading />;
   return (
-    <div class="grid gap-4 lg:grid-cols-[1fr_1fr]">
-      <section>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl">Commissions</h1>
-          <select
-            class={FIELD + ' !w-auto'}
-            value={filter}
-            aria-label="Filter by status"
-            onChange={(e) =>
-              setFilter((e.currentTarget as HTMLSelectElement).value as CommissionStatus | 'all')
-            }
-          >
-            <option value="all">All</option>
-            {COMMISSION_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {COMMISSION_LABEL[s]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <ul class="mt-3 divide-y divide-hairline border-y border-hairline">
+    <div class="grid gap-6">
+      <PageHeader
+        title="Commissions"
+        eyebrow="Custom work"
+        sub={`${shown.length} ${shown.length === 1 ? 'request' : 'requests'}`}
+      >
+        <select
+          class={`${FIELD} adm-input-auto`}
+          value={filter}
+          aria-label="Filter by status"
+          onChange={(e) =>
+            setFilter((e.currentTarget as HTMLSelectElement).value as CommissionStatus | 'all')
+          }
+        >
+          <option value="all">All statuses</option>
+          {COMMISSION_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {COMMISSION_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </PageHeader>
+      <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ul class="adm-list adm-enter-2">
           {shown.map((r) => (
             <li key={r.id}>
-              <button
-                class={`flex min-h-12 w-full items-center justify-between gap-3 px-2 py-2 text-left ${open === r.id ? 'bg-surface' : ''}`}
-                onClick={() => select(r)}
-              >
-                <span>
-                  <strong>{r.ref}</strong> · {r.name}
-                  <br />
-                  <span class="text-sm text-muted">
+              <button class="adm-row" aria-pressed={open === r.id} onClick={() => select(r)}>
+                <span class="min-w-0">
+                  <span class="adm-row-title">
+                    {r.ref}{' '}
+                    <span class="adm-muted" style={{ fontWeight: 400 }}>
+                      · {r.name}
+                    </span>
+                  </span>
+                  <span class="adm-row-meta">
                     {new Date(r.created_at).toLocaleDateString('en-IN')} · {r.occasion ?? 'no occasion'}
                   </span>
                 </span>
-                <span class="text-sm">{COMMISSION_LABEL[r.status]}</span>
+                <Badge tone={TONE[r.status] ?? 'quiet'}>{COMMISSION_LABEL[r.status]}</Badge>
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li class="py-6 text-muted">No requests.</li>}
+          {shown.length === 0 && <li class="adm-muted px-5 py-8 text-center">No requests.</li>}
         </ul>
-      </section>
-      {current && (
-        <section class="rounded-image border border-hairline bg-surface p-4">
-          <h2 class="text-xl">
-            {current.ref}: {current.name}
-          </h2>
-          <p class="mt-2 text-sm">
-            {current.email} · {current.phone} ·{' '}
-            <a
-              class="underline"
-              href={waLink(
-                current.phone.replace('+', ''),
-                `Hi ${current.name}, about your commission request ${current.ref}`,
-              )}
-              target="_blank"
-              rel="noopener"
-            >
-              WhatsApp
-            </a>
-          </p>
-          <dl class="mt-3 grid gap-1 text-sm">
-            {(
-              [
-                ['Occasion', current.occasion],
-                ['Size', current.size],
-                ['Colours', current.colours],
-                ['Meaning', current.meaning],
-                ['Budget', current.budget_band],
-                ['Needed by', current.deadline],
-              ] as const
-            )
-              .filter(([, v]) => v)
-              .map(([k, v]) => (
-                <div key={k}>
-                  <dt class="inline font-medium">{k}: </dt>
-                  <dd class="inline whitespace-pre-wrap">{v}</dd>
-                </div>
-              ))}
-          </dl>
-          {(current.reference_urls.length > 0 || current.sketch_url) && (
-            <p class="mt-3 flex flex-wrap gap-3 text-sm">
-              {current.reference_urls.map((u, i) => (
-                <a key={u} class="underline" href={u} target="_blank" rel="noopener">
-                  Reference {i + 1}
-                </a>
-              ))}
-              {current.sketch_url && (
-                <a class="underline" href={current.sketch_url} target="_blank" rel="noopener">
-                  Sketch
-                </a>
-              )}
-            </p>
+        <div class="adm-sticky">
+          {!current && (
+            <div class="hidden lg:block">
+              <EmptyState title="Select a request" hint="Its details, quote and payment links appear here." />
+            </div>
           )}
-          <div class="mt-4 grid gap-3">
-            <label class="text-sm">
-              Status
-              <select
-                class={FIELD}
-                value={edit.status}
-                onChange={(e) =>
-                  setEdit({
-                    ...edit,
-                    status: (e.currentTarget as HTMLSelectElement).value as CommissionStatus,
-                  })
-                }
-              >
-                {COMMISSION_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {COMMISSION_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div class="grid gap-3 sm:grid-cols-2">
-              <label class="text-sm">
-                Quote (₹)
-                <input
-                  class={FIELD}
-                  inputMode="decimal"
-                  value={edit.quote}
-                  onInput={(e) => setEdit({ ...edit, quote: (e.currentTarget as HTMLInputElement).value })}
-                />
-              </label>
-              <label class="text-sm">
-                Advance (₹)
-                <input
-                  class={FIELD}
-                  inputMode="decimal"
-                  value={edit.advance}
-                  onInput={(e) => setEdit({ ...edit, advance: (e.currentTarget as HTMLInputElement).value })}
-                />
-              </label>
-            </div>
-            <label class="text-sm">
-              Private notes
-              <textarea
-                class={FIELD}
-                rows={3}
-                value={edit.notes}
-                onInput={(e) => setEdit({ ...edit, notes: (e.currentTarget as HTMLTextAreaElement).value })}
-              />
-            </label>
-            <button class="btn btn-primary justify-self-start" onClick={() => void save()}>
-              Save
-            </button>
-            <div class="flex flex-wrap gap-2">
-              <button class="btn btn-secondary" onClick={() => void makeLink('advance')}>
-                Advance payment link
-              </button>
-              <button class="btn btn-secondary" onClick={() => void makeLink('balance')}>
-                Balance payment link
-              </button>
-            </div>
-            {link && (
-              <p class="text-sm break-all">
-                <a class="underline" href={link} target="_blank" rel="noreferrer">
-                  {link}
+          {current && (
+            <section key={current.id} class="adm-card adm-pad adm-enter grid gap-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="adm-eyebrow">{current.ref}</p>
+                  <h2 class="adm-h2">{current.name}</h2>
+                </div>
+                <Badge tone={TONE[current.status] ?? 'quiet'}>{COMMISSION_LABEL[current.status]}</Badge>
+              </div>
+              <p class="adm-muted m-0 text-sm">
+                {current.email} · {current.phone} ·{' '}
+                <a
+                  class="adm-link"
+                  href={waLink(
+                    current.phone.replace('+', ''),
+                    `Hi ${current.name}, about your commission request ${current.ref}`,
+                  )}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  WhatsApp
                 </a>
               </p>
-            )}
-            {msg && (
-              <p class="text-sm" role="status">
-                {msg}
-              </p>
-            )}
-          </div>
-        </section>
-      )}
+              <dl class="adm-kv">
+                {(
+                  [
+                    ['Occasion', current.occasion],
+                    ['Size', current.size],
+                    ['Colours', current.colours],
+                    ['Meaning', current.meaning],
+                    ['Budget', current.budget_band],
+                    ['Needed by', current.deadline],
+                  ] as const
+                )
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <>
+                      <dt key={`${k}-t`}>{k}</dt>
+                      <dd key={`${k}-d`}>{v}</dd>
+                    </>
+                  ))}
+              </dl>
+              {(current.reference_urls.length > 0 || current.sketch_url) && (
+                <p class="m-0 flex flex-wrap gap-3 text-sm">
+                  {current.reference_urls.map((u, i) => (
+                    <a key={u} class="adm-link" href={u} target="_blank" rel="noopener">
+                      Reference {i + 1}
+                    </a>
+                  ))}
+                  {current.sketch_url && (
+                    <a class="adm-link" href={current.sketch_url} target="_blank" rel="noopener">
+                      Sketch
+                    </a>
+                  )}
+                </p>
+              )}
+              <hr class="adm-divider" />
+              <div class="grid gap-4">
+                <label class="adm-field">
+                  Status
+                  <select
+                    class={FIELD}
+                    value={edit.status}
+                    onChange={(e) =>
+                      setEdit({
+                        ...edit,
+                        status: (e.currentTarget as HTMLSelectElement).value as CommissionStatus,
+                      })
+                    }
+                  >
+                    {COMMISSION_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {COMMISSION_LABEL[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="adm-field">
+                    Quote (₹)
+                    <input
+                      class={FIELD}
+                      inputMode="decimal"
+                      value={edit.quote}
+                      onInput={(e) =>
+                        setEdit({ ...edit, quote: (e.currentTarget as HTMLInputElement).value })
+                      }
+                    />
+                  </label>
+                  <label class="adm-field">
+                    Advance (₹)
+                    <input
+                      class={FIELD}
+                      inputMode="decimal"
+                      value={edit.advance}
+                      onInput={(e) =>
+                        setEdit({ ...edit, advance: (e.currentTarget as HTMLInputElement).value })
+                      }
+                    />
+                  </label>
+                </div>
+                <label class="adm-field">
+                  Private notes
+                  <textarea
+                    class={FIELD}
+                    rows={3}
+                    value={edit.notes}
+                    onInput={(e) =>
+                      setEdit({ ...edit, notes: (e.currentTarget as HTMLTextAreaElement).value })
+                    }
+                  />
+                </label>
+                <div class="flex flex-wrap gap-2">
+                  <button class="adm-btn adm-btn-primary" onClick={() => void save()}>
+                    Save
+                  </button>
+                  <button class="adm-btn adm-btn-secondary" onClick={() => void makeLink('advance')}>
+                    Advance payment link
+                  </button>
+                  <button class="adm-btn adm-btn-secondary" onClick={() => void makeLink('balance')}>
+                    Balance payment link
+                  </button>
+                </div>
+                {link && (
+                  <p class="adm-note m-0 text-sm break-all">
+                    <a class="adm-link" href={link} target="_blank" rel="noreferrer">
+                      {link}
+                    </a>
+                  </p>
+                )}
+                {msg && <Note>{msg}</Note>}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

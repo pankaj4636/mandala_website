@@ -68,7 +68,7 @@ const shown = mandalas.slice(0, 3);
     z-index: 60;
     display: grid;
     place-items: center;
-    background: #faf7f2;
+    background: var(--color-ivory, #faf7f2);
     transition:
       opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
       transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
@@ -93,7 +93,7 @@ const shown = mandalas.slice(0, 3);
   }
   .ma-m {
     display: none;
-    stroke: #b08a3e;
+    stroke: var(--color-gold, #b08a3e);
     stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -121,7 +121,7 @@ const shown = mandalas.slice(0, 3);
     text-align: center;
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-size: 1.375rem;
-    color: #1c1a17;
+    color: var(--color-ink, #1c1a17);
   }
   .ma-c {
     position: absolute;
@@ -139,20 +139,20 @@ const shown = mandalas.slice(0, 3);
     bottom: max(1.25rem, env(safe-area-inset-bottom));
     min-height: 44px;
     padding: 0.5rem 1.25rem;
-    border: 1px solid #e7e0d4;
+    border: 1px solid var(--color-hairline, #e7e0d4);
     border-radius: 999px;
     font:
       500 0.875rem/1 Inter,
       system-ui,
       sans-serif;
     letter-spacing: 0.04em;
-    color: #6b655c;
+    color: var(--color-muted, #6b655c);
     background: transparent;
     cursor: pointer;
   }
   .ma-loader__skip:hover {
-    color: #1c1a17;
-    border-color: #1c1a17;
+    color: var(--color-ink, #1c1a17);
+    border-color: var(--color-ink, #1c1a17);
   }
   @media (prefers-reduced-motion: reduce) {
     .ma-m.is-on path {

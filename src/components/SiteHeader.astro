@@ -41,6 +41,16 @@ const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
     </nav>
 
     <div class="flex items-center gap-1">
+      <button
+        type="button"
+        data-theme-toggle
+        class="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-surface"
+        aria-label="Switch to dark mode"
+        aria-pressed="false"
+      >
+        <Icon name="moon" class="dark:hidden" />
+        <Icon name="sun" class="hidden dark:block" />
+      </button>
       <a
         href="/account"
         class="grid size-11 place-items-center rounded-full hover:bg-surface"
@@ -90,3 +100,43 @@ const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
     </div>
   </div>
 </header>
+
+<script>
+  const root = document.documentElement;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const btn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+
+  const apply = (t: 'light' | 'dark') => {
+    root.setAttribute('data-theme', t);
+    meta?.setAttribute('content', t === 'dark' ? '#14120f' : '#faf7f2');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(t === 'dark'));
+      btn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+  };
+  const current = () => (root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  apply(current());
+
+  btn?.addEventListener('click', () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    root.classList.add('theme-transition');
+    apply(next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* storage blocked */
+    }
+    setTimeout(() => root.classList.remove('theme-transition'), 400);
+  });
+
+  // follow the OS live, but only until the visitor has made their own choice
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem('theme');
+    } catch {
+      /* storage blocked */
+    }
+    if (!saved) apply(e.matches ? 'dark' : 'light');
+  });
+</script>

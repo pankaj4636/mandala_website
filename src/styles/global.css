@@ -2,6 +2,9 @@
 @import './tokens.css';
 @import './fonts.css';
 
+/* `dark:` utilities follow the data-theme attribute, not just the OS setting */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @layer base {
   html {
     background: var(--color-ivory);
@@ -9,8 +12,27 @@
     font-family: var(--font-body);
     font-size: 100%;
     line-height: 1.6;
+    font-feature-settings: 'cv11', 'ss01';
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+  }
+
+  /* soft cross-fade when the visitor flips the theme (class is set briefly by the toggle) */
+  html.theme-transition,
+  html.theme-transition *,
+  html.theme-transition *::before,
+  html.theme-transition *::after {
+    transition:
+      background-color var(--duration-base) var(--ease-calm),
+      color var(--duration-base) var(--ease-calm),
+      border-color var(--duration-base) var(--ease-calm) !important;
+  }
+
+  /* Only Inter 400/500 and Cormorant 500 ship; prevent browser faux-bold (700) */
+  strong,
+  b {
+    font-weight: 500;
+    color: var(--color-ink);
   }
 
   h1,

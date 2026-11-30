@@ -41,3 +41,50 @@
   --container-prose: 40rem;
   --container-page: 80rem;
 }
+
+/*
+ * Dark theme. Same token names, so every `bg-ivory` / `text-ink` utility flips automatically.
+ * `data-theme` is set before first paint by the inline script in BaseLayout (no flash).
+ * The media-query block is the no-JS fallback: follows the OS until a choice is made.
+ */
+:root[data-theme='dark'] {
+  --color-ivory: #14120f;
+  --color-canvas: #14120f;
+  --color-sunken: #1a1713;
+  --color-surface: #1e1b17;
+  --color-ink: #f1ece3;
+  --color-muted: #a39b8d;
+  --color-gold: #c9a35a;
+  --color-gold-text: #d4b06a;
+  --color-accent: #d9a0b0;
+  --color-hairline: #2e2a24;
+  --color-line-strong: #413b33;
+  --color-success: #6fb083;
+  --color-danger: #e07a7a;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px -6px rgb(0 0 0 / 0.45);
+  --shadow-lift: 0 8px 20px rgb(0 0 0 / 0.45), 0 20px 40px -14px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-ivory: #14120f;
+    --color-canvas: #14120f;
+    --color-sunken: #1a1713;
+    --color-surface: #1e1b17;
+    --color-ink: #f1ece3;
+    --color-muted: #a39b8d;
+    --color-gold: #c9a35a;
+    --color-gold-text: #d4b06a;
+    --color-accent: #d9a0b0;
+    --color-hairline: #2e2a24;
+    --color-line-strong: #413b33;
+    --color-success: #6fb083;
+    --color-danger: #e07a7a;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px -6px rgb(0 0 0 / 0.45);
+    --shadow-lift: 0 8px 20px rgb(0 0 0 / 0.45), 0 20px 40px -14px rgb(0 0 0 / 0.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}

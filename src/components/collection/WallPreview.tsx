@@ -62,7 +62,7 @@ export default function WallPreview({ src, alt, widthCm, heightCm, framed }: Pro
             role="tab"
             aria-selected={s.id === id}
             onClick={() => setId(s.id)}
-            class={`min-h-11 rounded-full border px-4 text-sm ${s.id === id ? 'text-canvas border-ink bg-ink' : 'border-hairline'}`}
+            class={`min-h-11 rounded-full border px-4 text-sm ${s.id === id ? 'border-ink bg-ink text-canvas' : 'border-hairline'}`}
           >
             {s.label}
           </button>

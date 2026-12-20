@@ -7,7 +7,7 @@ import { loadWishlist, mergeWishlists, saveWishlist, toInsert } from '@/lib/wish
 import { INDIAN_STATES, cleanCheckout, normalisePhone, validateCheckout } from '@/lib/checkout-form';
 
 const FIELD = 'mt-1 w-full rounded-image border border-hairline bg-canvas px-3 py-3 text-base';
-const ERR = 'mt-1 block text-sm text-[#a33a2a]';
+const ERR = 'mt-1 block text-sm text-danger';
 
 interface AddressRow {
   id: string;
@@ -201,7 +201,7 @@ export function AddressBook({ db }: { db: SupabaseClient }) {
           </div>
         </form>
       )}
-      <p role="status" class="mt-3 text-sm text-[#a33a2a]">
+      <p role="status" class="mt-3 text-sm text-danger">
         {msg}
       </p>
     </div>
@@ -392,7 +392,7 @@ export function WishlistTab({ db }: { db: SupabaseClient }) {
     <div>
       <h2 class="text-2xl">Your wishlist</h2>
       {error && (
-        <p role="alert" class="mt-4 text-[#a33a2a]">
+        <p role="alert" class="mt-4 text-danger">
           {error}
         </p>
       )}
@@ -455,7 +455,7 @@ export function CommissionsHistory({ db }: { db: SupabaseClient }) {
   }, []);
   if (error)
     return (
-      <p role="alert" class="text-[#a33a2a]">
+      <p role="alert" class="text-danger">
         {error}
       </p>
     );

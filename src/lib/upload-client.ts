@@ -50,7 +50,9 @@ export async function uploadImageFull(
       .json()
       .then((j: { error?: { message?: string } }) => j?.error?.message)
       .catch(() => undefined);
-    throw new Error(detail ? `The image could not be uploaded: ${detail}` : 'The image could not be uploaded.');
+    throw new Error(
+      detail ? `The image could not be uploaded: ${detail}` : 'The image could not be uploaded.',
+    );
   }
   const r = (await res.json()) as { secure_url: string; public_id: string; width: number; height: number };
   return { url: r.secure_url, publicId: r.public_id, width: r.width, height: r.height };

@@ -28,7 +28,8 @@ document.addEventListener('click', (e) => {
     saveCart(after);
     window.dispatchEvent(new Event(CART_EVENT));
     const atLimit = itemCount(after) === itemCount(before);
-    const label = btn.textContent;
+    // keep the original label across quick repeat clicks, or it would stay stuck on "Added ✓"
+    const label = (btn.dataset['label'] ??= btn.textContent ?? '');
     btn.textContent = atLimit ? 'Already in your cart' : 'Added ✓';
     const status = document.getElementById('cart-status');
     if (status)

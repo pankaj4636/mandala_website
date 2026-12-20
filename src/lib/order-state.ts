@@ -33,7 +33,7 @@ export type PaymentDecision =
   /** repeat delivery of the same event: do nothing, answer 200 */
   | { action: 'noop'; reason: 'already_processed' | 'ignored' | 'not_pending' }
   /** money arrived for an order we had cancelled or expired: needs a manual refund */
-  | { action: 'flag_refund'; paymentId: string; reason: 'order_cancelled' }
+  | { action: 'flag_refund'; paymentId: string; reason: 'order_cancelled' | 'duplicate_payment' }
   /** amount does not match: never mark paid; alert the artist */
   | { action: 'flag_mismatch'; paymentId: string; expectedPaise: Paise; gotPaise: Paise }
   | { action: 'record_failure'; paymentId: string; reason: string | null };
@@ -52,6 +52,9 @@ export function decidePayment(order: OrderSnapshot, event: PaymentEvent): Paymen
   if (order.razorpayPaymentId === event.paymentId && order.status !== 'pending_payment') {
     return { action: 'noop', reason: 'already_processed' };
   }
+  // a second, different payment captured on an order that is already paid: the customer paid twice
+  if (order.status !== 'pending_payment' && order.razorpayPaymentId !== null)
+    return { action: 'flag_refund', paymentId: event.paymentId, reason: 'duplicate_payment' };
   if (order.status === 'cancelled')
     return { action: 'flag_refund', paymentId: event.paymentId, reason: 'order_cancelled' };
   if (order.status !== 'pending_payment') return { action: 'noop', reason: 'already_processed' };

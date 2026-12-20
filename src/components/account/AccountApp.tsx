@@ -158,7 +158,7 @@ function SignIn({ db, googleEnabled }: { db: SupabaseClient; googleEnabled: bool
           </button>
         </form>
       )}
-      <p role="status" aria-live="polite" class="mt-4 text-sm text-[#a33a2a]">
+      <p role="status" aria-live="polite" class="mt-4 text-sm text-danger">
         {msg}
       </p>
       <p class="mt-6 text-sm text-muted">
@@ -303,7 +303,7 @@ function SignedIn({ db, session }: { db: SupabaseClient; session: Session }) {
         <>
           <h2 class="mt-8 text-2xl">Your orders</h2>
           {error && (
-            <p role="alert" class="mt-4 text-[#a33a2a]">
+            <p role="alert" class="mt-4 text-danger">
               {error}
             </p>
           )}

@@ -121,6 +121,8 @@ export default function CheckoutForm({ shipping }: Props) {
         body: JSON.stringify({
           customer: clean,
           items: (cart ?? []).map((c) => ({ variantId: c.variantId, qty: c.qty })),
+          // the server re-checks the code; without it the customer would be charged without the discount they saw
+          ...(appliedCode ? { code: appliedCode } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -155,7 +157,7 @@ export default function CheckoutForm({ shipping }: Props) {
         {...props}
       />
       {errors[k] && (
-        <span id={`e-${k}`} class="mt-1 block text-sm text-[#a33a2a]">
+        <span id={`e-${k}`} class="mt-1 block text-sm text-danger">
           {errors[k]}
         </span>
       )}
@@ -192,7 +194,7 @@ export default function CheckoutForm({ shipping }: Props) {
                 </option>
               ))}
             </select>
-            {errors.state && <span class="mt-1 block text-sm text-[#a33a2a]">{errors.state}</span>}
+            {errors.state && <span class="mt-1 block text-sm text-danger">{errors.state}</span>}
           </label>
           {field('pincode', 'PIN code', {
             inputmode: 'numeric',
@@ -211,7 +213,7 @@ export default function CheckoutForm({ shipping }: Props) {
             onInput={set('giftNote')}
             class={FIELD}
           />
-          {errors.giftNote && <span class="mt-1 block text-sm text-[#a33a2a]">{errors.giftNote}</span>}
+          {errors.giftNote && <span class="mt-1 block text-sm text-danger">{errors.giftNote}</span>}
         </label>
       </div>
 
@@ -272,7 +274,7 @@ export default function CheckoutForm({ shipping }: Props) {
         </div>
         <p class="mt-3 text-sm text-muted">The final total is confirmed by our server before you pay.</p>
         {serverError && (
-          <p role="alert" class="mt-4 text-sm text-[#a33a2a]">
+          <p role="alert" class="mt-4 text-sm text-danger">
             {serverError}
           </p>
         )}

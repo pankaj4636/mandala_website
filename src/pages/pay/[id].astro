@@ -7,6 +7,7 @@ import SiteLayout from '@/layouts/SiteLayout.astro';
 import { getSettings } from '@/lib/catalogue';
 import { loadOrderForGuest } from '@/lib/order-view';
 import { formatINR } from '@/lib/money';
+import { waLink } from '@/lib/whatsapp';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -52,7 +53,10 @@ const config = {
     </button>
     <p class="mt-6 text-sm text-muted">
       Trouble paying?{' '}
-      <a class="underline underline-offset-4" href={`https://wa.me/${settings.contact.whatsapp}`}>
+      <a
+        class="underline underline-offset-4"
+        href={waLink(settings.contact.whatsapp, `Hi, I need help paying for order ${order.number}.`)}
+      >
         Message us on WhatsApp
       </a>
       . You will not be charged twice.

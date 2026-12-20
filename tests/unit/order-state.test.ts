@@ -59,6 +59,18 @@ describe('decidePayment', () => {
       reason: 'order_cancelled',
     });
   });
+  it('flags a second, different payment on an already-paid order for refund', () => {
+    expect(
+      decidePayment(order({ status: 'paid', razorpayPaymentId: 'pay_1' }), paid({ paymentId: 'pay_2' })),
+    ).toEqual({
+      action: 'flag_refund',
+      paymentId: 'pay_2',
+      reason: 'duplicate_payment',
+    });
+    expect(decidePayment(order({ status: 'shipped', razorpayPaymentId: 'pay_1' }), paid()).action).toBe(
+      'noop',
+    );
+  });
   it('ignores events for another Razorpay order or unknown kinds', () => {
     expect(decidePayment(order(), paid({ razorpayOrderId: 'order_X' })).action).toBe('noop');
     expect(decidePayment(order(), { kind: 'ignored', event: 'x' }).action).toBe('noop');
